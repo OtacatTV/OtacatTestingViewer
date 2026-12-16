@@ -1,0 +1,252 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Otacat - Chat Highlighter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0e0f1a; --panel:#171931; --line:#2a2d52; --text:#e8e9f5; --muted:#8a8fb8; --accent:#ffd84a; --blue:#3552d0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, Segoe UI, sans-serif; height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 14px; margin: 0 6px 0 0; color: var(--accent); letter-spacing: .5px; }
+  input { background: #0b0c18; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+  #channel { width: 130px; }
+  #filter { flex: 1; min-width: 120px; }
+  button { background: #262a55; color: var(--text); border: 1px solid #3a3f78; border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button:hover { background: #30356b; }
+  button.hide { background: #5a1f2a; border-color: #8a3040; }
+  .status { display: flex; gap: 12px; padding: 4px 10px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #c33; margin-right: 5px; vertical-align: middle; }
+  .dot.on { background: #3c6; }
+  #list { flex: 1; overflow-y: auto; padding: 6px; }
+  .msg { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
+  .msg:hover { background: #1c1f3d; border-color: var(--line); }
+  .msg.live { background: #232a6e; border-color: var(--accent); }
+  .msg img, .msg .ph { width: 32px; height: 32px; border-radius: 4px; flex: none; image-rendering: pixelated; background: #23264a; }
+  .msg .who { font-weight: 700; margin-right: 6px; }
+  .msg .time { color: var(--muted); font-size: 11px; margin-left: 4px; }
+  .msg .txt { overflow-wrap: anywhere; }
+  .empty { color: var(--muted); text-align: center; padding: 40px 10px; }
+  .hint { font-size: 12px; color: var(--muted); }
+  #setup { display: none; padding: 10px; background: #12142a; border-bottom: 1px solid var(--line); }
+  #setup.open { display: block; }
+  #setup label { display: block; font-size: 12px; color: var(--muted); margin: 6px 0 4px; }
+  #setup .row { display: flex; gap: 6px; }
+  #setup .row input { flex: 1; font-family: Consolas, monospace; font-size: 12px; }
+  #setup p { margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>▶ CHAT HIGHLIGHTER</h1>
+  <input id="channel" placeholder="channel" title="Twitch channel">
+  <input id="filter" placeholder="Filter messages or names…">
+  <button id="test" title="Send a test message to the overlay">Test</button>
+  <button id="hide" class="hide" title="Close the speech bubble on stream">Hide bubble</button>
+  <button id="setupToggle" title="Links for OBS">⚙ Links</button>
+</header>
+<div id="setup">
+  <label>OBS Browser Source URL (overlay)</label>
+  <div class="row"><input id="overlayUrl" readonly><button data-copy="overlayUrl">Copy</button></div>
+  <label>Control panel URL (use this for the OBS dock so it shares the same room)</label>
+  <div class="row"><input id="panelUrl" readonly><button data-copy="panelUrl">Copy</button></div>
+  <p class="hint">The part after # is your secret room code - it is what links this panel to your overlay. Don't show these links on stream.</p>
+</div>
+<div class="status">
+  <span><span class="dot" id="chatDot"></span><span id="chatStatus">Connecting to chat…</span></span>
+  <span><span class="dot" id="ovDot"></span><span id="ovStatus">Connecting to relay…</span></span>
+  <span class="hint">Click a message to put it on stream.</span>
+</div>
+<div id="list"><div class="empty" id="empty">Waiting for chat messages…</div></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const MAX = 300;
+  const params = new URLSearchParams(location.search);
+  let channel = (params.get('channel') || localStorage.getItem('channel') || 'otacat').toLowerCase().replace(/^#/, '');
+  $('channel').value = channel;
+
+  // ---------- avatars (looked up by the local server, cached) ----------
+  const avatars = new Map();
+  async function lookupAvatar(login) {
+    try {
+      const j = await fetch('https://api.ivr.fi/v2/twitch/user?login=' + encodeURIComponent(login)).then(r => r.json());
+      if (Array.isArray(j) && j[0]?.logo) return j[0].logo;
+    } catch {}
+    try { // fallback service
+      const t = (await fetch('https://decapi.me/twitch/avatar/' + encodeURIComponent(login)).then(r => r.text())).trim();
+      if (t.startsWith('https://')) return t;
+    } catch {}
+    return '';
+  }
+  function avatarFor(login) {
+    if (!avatars.has(login)) avatars.set(login, lookupAvatar(login));
+    return avatars.get(login);
+  }
+
+  // ---------- secret room code shared with the overlay (via ntfy.sh relay) ----------
+  const validTopic = t => /^[A-Za-z0-9_-]{16,64}$/.test(t);
+  let topic = location.hash.slice(1);
+  if (!validTopic(topic)) setTimeout(() => $('setup').classList.add('open')); // first visit: show the links
+  if (params.has('newcode')) topic = '';
+  else if (!validTopic(topic)) topic = localStorage.getItem('topic') || '';
+  if (!validTopic(topic)) {
+    const a = crypto.getRandomValues(new Uint8Array(18));
+    topic = 'otacat-' + Array.from(a, b => b.toString(36).padStart(2, '0')).join('').slice(0, 28);
+  }
+  localStorage.setItem('topic', topic);
+  if (location.hash.slice(1) !== topic) history.replaceState(null, '', '#' + topic);
+  const base = location.href.split('#')[0].replace(/[?].*$/, '').replace(/index\.html$/, '');
+  const overlayURL = base + 'overlay.html#' + topic;
+  const panelURL = base + '#' + topic;
+  $('overlayUrl').value = overlayURL;
+  $('panelUrl').value = panelURL;
+  document.querySelectorAll('[data-copy]').forEach(btn => btn.onclick = () => {
+    const input = $(btn.dataset.copy); input.select();
+    navigator.clipboard?.writeText(input.value).catch(() => document.execCommand('copy'));
+    btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1200);
+  });
+  $('setupToggle').onclick = () => $('setup').classList.toggle('open');
+
+  async function publish(cmd) {
+    const r = await fetch('https://ntfy.sh/' + topic, { method: 'POST', body: JSON.stringify(cmd) });
+    if (!r.ok) throw new Error('relay ' + r.status);
+  }
+
+  // Listen to our own room too, so the status light shows the relay is working
+  function relayStatus(ok, text) { $('ovDot').classList.toggle('on', ok); $('ovStatus').textContent = text; }
+  const relay = new EventSource('https://ntfy.sh/' + topic + '/sse');
+  relay.onopen = () => relayStatus(true, 'Relay connected');
+  relay.onerror = () => relayStatus(false, 'Relay reconnecting…');
+
+  // ---------- message list ----------
+  const list = $('list');
+  let liveEl = null;
+  function addMessage(m) {
+    $('empty')?.remove();
+    const row = document.createElement('div');
+    row.className = 'msg';
+    row.dataset.id = m.id; row.dataset.login = m.login;
+    row._msg = m;
+    const ph = document.createElement('div'); ph.className = 'ph';
+    row.appendChild(ph);
+    avatarFor(m.login).then(url => {
+      if (!url) return;
+      const img = document.createElement('img'); img.src = url; img.alt = '';
+      ph.replaceWith(img);
+    });
+    const body = document.createElement('div');
+    const who = document.createElement('span'); who.className = 'who';
+    who.textContent = m.name; who.style.color = m.color || '#9fa8ff';
+    const time = document.createElement('span'); time.className = 'time';
+    time.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const txt = document.createElement('div'); txt.className = 'txt'; txt.textContent = m.text;
+    body.append(who, time, txt);
+    row.appendChild(body);
+    row.addEventListener('click', () => highlight(row));
+    applyFilter(row);
+
+    const atTop = list.scrollTop < 40;
+    list.prepend(row);
+    if (!atTop) list.scrollTop += row.offsetHeight; // don't yank the list while you're reading
+    while (list.children.length > MAX) list.lastChild.remove();
+  }
+
+  async function highlight(row) {
+    const m = row._msg;
+    const avatar = await avatarFor(m.login);
+    try {
+      await publish({ type: 'show', msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), avatar } });
+      liveEl?.classList.remove('live');
+      liveEl = row; row.classList.add('live');
+    } catch (e) {
+      relayStatus(false, 'Could not send - relay busy, try again in a few seconds');
+    }
+  }
+
+  $('hide').onclick = () => { publish({ type: 'hide' }).catch(() => {}); liveEl?.classList.remove('live'); liveEl = null; };
+  $('test').onclick = () => {
+    const row = document.createElement('div');
+    row._msg = { name: 'Otacat', login: channel, color: '#ffd84a',
+      text: 'Testing, testing! This bubble grows as each letter types out, just like a classic 16-bit RPG.' };
+    highlight(row);
+  };
+
+  // ---------- filter ----------
+  function applyFilter(row) {
+    const q = $('filter').value.trim().toLowerCase();
+    const m = row._msg;
+    row.style.display = !q || m.text.toLowerCase().includes(q) || m.name.toLowerCase().includes(q) ? '' : 'none';
+  }
+  $('filter').addEventListener('input', () => [...list.querySelectorAll('.msg')].forEach(applyFilter));
+
+  // ---------- Twitch chat (anonymous, read-only - no login needed) ----------
+  const unescapeTag = v => v.replace(/\\(.)/g, (_, c) => ({ s: ' ', ':': ';', '\\': '\\', r: '\r', n: '\n' }[c] ?? c));
+  function parse(line) {
+    const tags = {}; let rest = line;
+    if (rest[0] === '@') {
+      const sp = rest.indexOf(' ');
+      rest.slice(1, sp).split(';').forEach(kv => { const e = kv.indexOf('='); tags[kv.slice(0, e)] = unescapeTag(kv.slice(e + 1)); });
+      rest = rest.slice(sp + 1);
+    }
+    let prefix = '';
+    if (rest[0] === ':') { const sp = rest.indexOf(' '); prefix = rest.slice(1, sp); rest = rest.slice(sp + 1); }
+    let trailing = '';
+    const ti = rest.indexOf(' :');
+    if (ti >= 0) { trailing = rest.slice(ti + 2); rest = rest.slice(0, ti); }
+    const parts = rest.split(' ');
+    return { tags, prefix, command: parts[0], params: parts.slice(1), trailing };
+  }
+
+  let ws, retry = 1000;
+  function connect() {
+    ws?.close();
+    $('chatDot').classList.remove('on');
+    $('chatStatus').textContent = `Connecting to #${channel}…`;
+    const sock = ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+    sock.onopen = () => {
+      sock.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+      sock.send('PASS SCHMOOPIIE');
+      sock.send('NICK justinfan' + Math.floor(10000 + Math.random() * 80000));
+      sock.send('JOIN #' + channel);
+    };
+    sock.onmessage = ev => ev.data.split('\r\n').filter(Boolean).forEach(line => {
+      if (line.startsWith('PING')) return sock.send('PONG :tmi.twitch.tv');
+      const p = parse(line);
+      if (p.command === 'JOIN') { retry = 1000; $('chatDot').classList.add('on'); $('chatStatus').textContent = `Reading #${channel}`; }
+      else if (p.command === 'PRIVMSG') {
+        let text = p.trailing;
+        const action = text.match(/^\x01ACTION (.*)\x01$/);
+        if (action) text = action[1];
+        const login = p.prefix.split('!')[0];
+        addMessage({ id: p.tags.id, login, name: p.tags['display-name'] || login, color: p.tags.color, text });
+      }
+      else if (p.command === 'CLEARMSG') { // a mod deleted a message
+        list.querySelector(`.msg[data-id="${CSS.escape(p.tags['target-msg-id'] || '')}"]`)?.remove();
+      }
+      else if (p.command === 'CLEARCHAT') { // timeout/ban (or whole chat cleared)
+        const sel = p.trailing ? `.msg[data-login="${CSS.escape(p.trailing)}"]` : '.msg';
+        list.querySelectorAll(sel).forEach(el => el.remove());
+      }
+      else if (p.command === 'RECONNECT') sock.close();
+    });
+    sock.onclose = () => {
+      if (ws !== sock) return;
+      $('chatDot').classList.remove('on');
+      $('chatStatus').textContent = 'Chat disconnected - retrying…';
+      setTimeout(connect, retry); retry = Math.min(retry * 2, 30000);
+    };
+  }
+  $('channel').addEventListener('change', () => {
+    channel = $('channel').value.trim().toLowerCase().replace(/^#/, '') || 'otacat';
+    localStorage.setItem('channel', channel);
+    list.innerHTML = '<div class="empty" id="empty">Waiting for chat messages…</div>';
+    connect();
+  });
+  connect();
+})();
+</script>
+</body>
+</html>
