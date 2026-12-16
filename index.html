@@ -50,11 +50,24 @@
   .field input[type=color] { width: 100%; height: 30px; padding: 2px; }
   .field select { background: #0b0c18; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; }
   .field.check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; }
+  #mini { display: none; gap: 8px; align-items: center; padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  #mini .dot { margin-right: 3px; }
+  body.collapsed #mini { display: flex; }
+  body.collapsed #top { display: none; }
+  #collapse { padding: 6px 9px; }
   .styleBtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
 </head>
 <body>
+<div id="mini">
+  <button id="expand" title="Show controls">▼ Controls</button>
+  <span><span class="dot" id="chatDot2"></span><span class="dot" id="ovDot2"></span></span>
+  <span class="hint" style="flex:1">Click a message to put it on stream.</span>
+  <button id="hide2" class="hide">Hide bubble</button>
+</div>
+<div id="top">
 <header>
+  <button id="collapse" title="Hide this top section">▲</button>
   <h1>▶ CHAT HIGHLIGHTER</h1>
   <input id="channel" placeholder="channel" title="Twitch channel">
   <input id="filter" placeholder="Filter messages or names…">
@@ -84,6 +97,7 @@
   <span><span class="dot" id="chatDot"></span><span id="chatStatus">Connecting to chat…</span></span>
   <span><span class="dot" id="ovDot"></span><span id="ovStatus">Connecting to relay…</span></span>
   <span class="hint">Click a message to put it on stream.</span>
+</div>
 </div>
 <div id="list"><div class="empty" id="empty">Waiting for chat messages…</div></div>
 
@@ -197,22 +211,35 @@
   const SAMPLE = 'Testing, testing! This bubble grows as each letter types out, just like a classic 16-bit RPG. Long messages split into pages, and the next page types out after a short pause. Neat, right?';
   $('test').onclick = $('sendTest').onclick = () => {
     const row = document.createElement('div');
-    row._msg = { name: 'Otacat', login: channel, color: '#ffd84a', text: SAMPLE };
+    row._msg = { name: 'Otacat', login: channel, color: '#9146ff', text: SAMPLE };
     highlight(row);
   };
 
   // ---------- style settings ----------
   const STYLE_DEFAULTS = {
-    font: 'Press Start 2P', size: 18, chunk: 1, lineHeight: 1.6,
+    boxStyle: 'crystal',
+    font: 'Press Start 2P', size: 16, chunk: 1, lineHeight: 2,
+    nameFont: '', nameSize: 13, shadowColor: '#0a0f3a',
     cps: 28, hold: 7, vol: 0.15, pitch: 620,
-    boxColor: '#2238b0', boxOpacity: 0.92, borderColor: '#f2f2f2', borderOpacity: 1,
-    textColor: '#ffffff', nameColor: '#ffd84a', shadow: true,
-    nameStyle: 'tab', portrait: true, portraitSize: 104, pixels: 20, colors: 8,
+    boxColor: '#2440b8', boxOpacity: 1, borderColor: '#f4f4f8', borderOpacity: 1,
+    textColor: '#ffffff', nameColor: '#ffd84a', nameColorMode: 'user', shadow: true,
+    nameStyle: 'tab', portrait: true, portraitSize: 100, pixels: 20, colors: 8,
     pos: 'bottom-left', maxw: 760, pageLines: 3, pageChars: 0, pageDelay: 2.5,
+  };
+  // Picking a box style also sets the fonts & colours that suit it (you can change them after)
+  const BOX_STYLES = {
+    crystal:   { label: 'Classic Crystal', font: 'Press Start 2P', size: 16, lineHeight: 2, nameFont: '', nameSize: 13, textColor: '#ffffff', nameColor: '#ffd84a', shadow: true, shadowColor: '#0a0f3a', boxOpacity: 1 },
+    parchment: { label: 'Parchment Scroll', font: 'Pixelify Sans', size: 24, lineHeight: 1.45, nameFont: 'Pixelify Sans', nameSize: 20, textColor: '#3a2410', nameColor: '#fbe9c0', shadow: false, shadowColor: '#000000', boxOpacity: 1 },
+    pocket:    { label: 'Pocket Monochrome', font: 'Press Start 2P', size: 15, lineHeight: 2, nameFont: '', nameSize: 12, textColor: '#202020', nameColor: '#202020', shadow: false, shadowColor: '#000000', boxOpacity: 1 },
+    royal:     { label: 'Royal Gold', font: 'Pixelify Sans', size: 24, lineHeight: 1.5, nameFont: 'Silkscreen', nameSize: 17, textColor: '#f4e6c4', nameColor: '#2a1240', shadow: true, shadowColor: '#000000', boxOpacity: 1 },
+    neon:      { label: 'Neon Terminal', font: 'VT323', size: 32, lineHeight: 1.15, nameFont: 'Silkscreen', nameSize: 15, textColor: '#d8fffd', nameColor: '#032024', shadow: true, shadowColor: '#0b6b68', boxOpacity: 0.72 },
+    wood:      { label: 'Cozy Wood', font: 'Pixelify Sans', size: 24, lineHeight: 1.45, nameFont: 'Pixelify Sans', nameSize: 20, textColor: '#3d2410', nameColor: '#fff6dc', shadow: false, shadowColor: '#000000', boxOpacity: 1 },
   };
   const FONTS = ['Press Start 2P', 'Pixelify Sans', 'Silkscreen', 'VT323', 'DotGothic16', 'Jersey 10', 'Tiny5'];
   const pct = v => Math.round(v * 100) + '%';
   const FIELDS = [
+    ['Box style'],
+    { k: 'boxStyle', label: 'Box style (also sets matching fonts & colours)', type: 'boxstyle' },
     ['Text'],
     { k: 'font', label: 'Font', type: 'font' },
     { k: 'size', label: 'Font size', min: 8, max: 64, step: 1, fmt: v => v + 'px' },
@@ -220,6 +247,7 @@
     { k: 'lineHeight', label: 'Line spacing', min: 1, max: 2.5, step: 0.05, fmt: v => v.toFixed(2) },
     { k: 'textColor', label: 'Text colour', type: 'color' },
     { k: 'shadow', label: 'Text shadow', type: 'check' },
+    { k: 'shadowColor', label: 'Shadow colour', type: 'color' },
     ['Typing & pages'],
     { k: 'cps', label: 'Typing speed', min: 4, max: 120, step: 1, fmt: v => v + ' letters/sec' },
     { k: 'pageLines', label: 'Lines per page', min: 0, max: 10, step: 1, fmt: v => v == 0 ? 'No limit' : v },
@@ -231,13 +259,16 @@
     ['Box'],
     { k: 'maxw', label: 'Max box width (text area)', min: 200, max: 1700, step: 10, fmt: v => v + 'px' },
     { k: 'pos', label: 'Position on screen', type: 'select', options: [['bottom-left', 'Bottom left'], ['bottom-center', 'Bottom centre'], ['bottom-right', 'Bottom right'], ['top-left', 'Top left'], ['top-center', 'Top centre'], ['top-right', 'Top right']] },
-    { k: 'boxColor', label: 'Box colour', type: 'color' },
+    { k: 'boxColor', label: 'Box colour (Classic Crystal)', type: 'color' },
     { k: 'boxOpacity', label: 'Box see-through', min: 0, max: 1, step: 0.01, fmt: v => pct(v) + ' solid' },
-    { k: 'borderColor', label: 'Border colour', type: 'color' },
+    { k: 'borderColor', label: 'Border colour (Classic Crystal)', type: 'color' },
     { k: 'borderOpacity', label: 'Border see-through', min: 0, max: 1, step: 0.01, fmt: v => pct(v) + ' solid' },
     ['Name & picture'],
     { k: 'nameStyle', label: 'Name position', type: 'select', options: [['tab', 'Tab above the box'], ['inside', 'Inside the box']] },
-    { k: 'nameColor', label: 'Name colour', type: 'color' },
+    { k: 'nameFont', label: 'Name font', type: 'font', allowSame: true },
+    { k: 'nameSize', label: 'Name size', min: 8, max: 40, step: 1, fmt: v => v + 'px' },
+    { k: 'nameColorMode', label: 'Name colour comes from', type: 'select', options: [['user', "Chatter's Twitch colour"], ['custom', 'Custom colour below']] },
+    { k: 'nameColor', label: 'Custom name colour (also used if chatter has none)', type: 'color' },
     { k: 'portrait', label: 'Show profile picture', type: 'check' },
     { k: 'portraitSize', label: 'Picture size', min: 48, max: 220, step: 4, fmt: v => v + 'px' },
     { k: 'pixels', label: 'Picture pixelation', min: 8, max: 64, step: 1, fmt: v => v + '×' + v + ' grid' },
@@ -271,15 +302,27 @@
         f.options.forEach(([v, t]) => input.add(new Option(t, v)));
         input.value = style[f.k]; input.onchange = () => set(input.value);
         wrap.append(lbl, input);
+      } else if (f.type === 'boxstyle') {
+        input = document.createElement('select');
+        Object.entries(BOX_STYLES).forEach(([v, d]) => input.add(new Option(d.label, v)));
+        input.value = style.boxStyle;
+        input.onchange = () => {
+          const { label, ...preset } = BOX_STYLES[input.value];
+          Object.assign(style, preset, { boxStyle: input.value });
+          saveStyle(); buildStyleUI(); sendPreview();
+        };
+        wrap.append(lbl, input);
       } else if (f.type === 'font') {
         input = document.createElement('select');
+        if (f.allowSame) input.add(new Option('Same as text font', ''));
         FONTS.forEach(n => input.add(new Option(n, n)));
         input.add(new Option('Other Google Font…', '__other'));
         const other = document.createElement('input');
         other.placeholder = 'Exact Google Font name, e.g. "Bytesized"';
-        const isPreset = FONTS.includes(style.font);
-        input.value = isPreset ? style.font : '__other';
-        other.value = isPreset ? '' : style.font;
+        const cur = style[f.k] || '';
+        const isPreset = FONTS.includes(cur) || (f.allowSame && cur === '');
+        input.value = isPreset ? cur : '__other';
+        other.value = isPreset ? '' : cur;
         other.style.display = isPreset ? 'none' : '';
         input.onchange = () => {
           other.style.display = input.value === '__other' ? '' : 'none';
@@ -302,7 +345,7 @@
   let previewTimer;
   function sendPreview() {
     $('previewFrame').contentWindow?.postMessage({ type: 'preview', settings: style,
-      msg: { name: 'Otacat', text: SAMPLE, avatar: '' } }, '*');
+      msg: { name: 'Otacat', color: '#9146ff', text: SAMPLE, avatar: '' } }, '*');
   }
   function queuePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(sendPreview, 200); }
   function fitPreview() { $('previewFrame').style.transform = `scale(${$('previewWrap').clientWidth / 1280})`; }
@@ -312,6 +355,19 @@
   $('styleToggle').onclick = () => { $('style').classList.toggle('open'); fitPreview(); sendPreview(); };
   window.addEventListener('resize', fitPreview);
   buildStyleUI();
+
+
+  // ---------- collapsible top section ----------
+  const setCollapsed = c => { document.body.classList.toggle('collapsed', c); localStorage.setItem('collapsed', c ? '1' : ''); };
+  $('collapse').onclick = () => setCollapsed(true);
+  $('expand').onclick = () => setCollapsed(false);
+  $('hide2').onclick = () => $('hide').click();
+  setCollapsed(!!localStorage.getItem('collapsed'));
+  // mirror the status lights into the slim bar
+  new MutationObserver(() => {
+    $('chatDot2').className = $('chatDot').className; $('chatDot2').title = $('chatStatus').textContent;
+    $('ovDot2').className = $('ovDot').className; $('ovDot2').title = $('ovStatus').textContent;
+  }).observe(document.querySelector('.status'), { subtree: true, attributes: true, childList: true, characterData: true });
 
   // ---------- filter ----------
   function applyFilter(row) {

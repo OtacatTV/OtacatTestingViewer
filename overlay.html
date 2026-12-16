@@ -13,27 +13,50 @@
 <style>
   html, body { margin: 0; background: transparent; overflow: hidden; }
 
-  #stage { position: fixed; padding: 120px 56px 56px; }
+  #stage { position: fixed; padding: 120px 60px 60px; }
   #stage.bottom { bottom: 0; } #stage.top { top: 0; }
   #stage.left { left: 0; } #stage.right { right: 0; }
   #stage.center { left: 50%; transform: translateX(-50%); }
 
-  .win {
-    display: none; position: relative;
-    align-items: flex-start; gap: 22px;
-    padding: 20px 26px 26px 20px;
-    background: var(--bg);
-    border: 4px solid var(--border);
-    border-radius: 6px;
-    box-shadow: 0 0 0 4px var(--outline), inset 0 0 0 3px var(--bevel), 8px 10px 0 6px var(--drop);
-    transform-origin: center;
-  }
+  /* ---------- shared structure ----------
+     Every style draws its box in two layers so the see-through sliders work:
+     ::before = the box's fill (Box see-through), ::after = its frame (Border see-through). */
+  .win { display: none; position: relative; isolation: isolate; align-items: flex-start; gap: 24px; transform-origin: center; }
   .win.show { display: flex; }
+  .win::before, .win::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+  .win::before { z-index: -1; opacity: var(--boxA); }
+  .win::after { z-index: 1; opacity: var(--borderA); }
+  .win > .portrait, .win > .body { position: relative; z-index: 2; }
+
+  .tab { position: absolute; z-index: 3; display: flex; align-items: center; gap: 10px; isolation: isolate; }
+  .tab::before, .tab::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: -1; }
+  .tab::before { opacity: var(--boxA); }
+  .tab::after { opacity: var(--borderA); }
+  .gem { display: none; flex: none; }
+  .corner { display: none; position: absolute; z-index: 3; opacity: var(--borderA); }
+
+  .win.name-inside .tab { display: none; }
+  .win.name-tab .inside-name { display: none; }
+  canvas.txt { display: block; image-rendering: pixelated; }
+  .textwrap { min-width: 0; min-height: 0; }
+  .portrait { flex: none; width: var(--portrait); height: var(--portrait); box-sizing: border-box; overflow: hidden; }
+  .win.no-portrait .portrait { display: none; }
+  .portrait canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  .body { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 4px; }
+
+  .arrow {
+    position: absolute; z-index: 3; right: 20px; bottom: 16px;
+    width: 18px; height: 10px; background: var(--arrow, #fff);
+    clip-path: polygon(0 0, 100% 0, 100% 20%, 89% 20%, 89% 40%, 78% 40%, 78% 60%, 67% 60%, 67% 80%, 56% 80%, 56% 100%, 44% 100%, 44% 80%, 33% 80%, 33% 60%, 22% 60%, 22% 40%, 11% 40%, 11% 20%, 0 20%);
+    visibility: hidden; animation: blink 700ms steps(1, end) infinite;
+  }
+  .win.done .arrow { visibility: visible; }
   .win.hidden-content .portrait, .win.hidden-content .body, .win.hidden-content .arrow { visibility: hidden; }
+  @keyframes blink { 0% { transform: translateY(0); opacity: 1; } 50% { transform: translateY(3px); opacity: .25; } }
+
+  /* ---------- open / close: choppy step animation ---------- */
   .win.opening { animation: openWin 420ms both; }
   .win.closing { animation: closeWin 360ms both; }
-
-  /* Choppy step animation: a thin bar shoots out sideways, then unrolls vertically */
   @keyframes openWin {
     0%   { transform: scale(.04, .05); animation-timing-function: steps(1, end); }
     14%  { transform: scale(.30, .05); animation-timing-function: steps(1, end); }
@@ -54,45 +77,81 @@
     100% { transform: scale(0, 0); }
   }
 
-  /* Name tab sitting on top of the box like its own little window */
-  .tab {
-    position: absolute; left: 14px; bottom: 100%; margin-bottom: 6px;
-    padding: 8px 14px 6px;
-    background: var(--tabbg);
-    border: 4px solid var(--border); border-bottom: none;
-    border-radius: 6px 6px 0 0;
-    box-shadow: 0 -4px 0 0 var(--outline), -4px 0 0 0 var(--outline), 4px 0 0 0 var(--outline), inset 0 0 0 3px var(--bevel);
-  }
-  .win.name-inside .tab { display: none; }
-  .win.name-tab .inside-name { display: none; }
-  canvas.txt { display: block; image-rendering: pixelated; }
-  .textwrap { min-width: 0; min-height: 0; }
+  /* ===== Classic Crystal (uses Box colour + Border colour) ===== */
+  .theme-crystal { padding: 26px 36px 32px 26px; gap: 26px; --arrow: #ffd84a; }
+  .theme-crystal::before { border-radius: 8px; background-color: var(--c2);
+    background-image: repeating-linear-gradient(180deg, rgba(255,255,255,.035) 0 2px, transparent 2px 4px), linear-gradient(180deg, var(--c1) 0%, var(--c2) 38%, var(--c3) 72%, var(--c4) 100%);
+    box-shadow: 8px 10px 0 4px rgba(0,0,0,.4); }
+  .theme-crystal::after { border-radius: 8px; border: 4px solid var(--bcol); box-shadow: 0 0 0 4px #0a0c24, inset 0 0 0 2px var(--c4), inset 0 0 0 4px var(--c5); }
+  .theme-crystal .tab { left: 22px; bottom: calc(100% - 4px); padding: 11px 18px 10px 14px; }
+  .theme-crystal .tab::before { border-radius: 8px 8px 0 0; background: linear-gradient(180deg, var(--c0), var(--c1)); }
+  .theme-crystal .tab::after { border-radius: 8px 8px 0 0; border: 4px solid var(--bcol); border-bottom: 0; box-shadow: -4px 0 0 #0a0c24, 4px 0 0 #0a0c24, 0 -4px 0 #0a0c24, inset 0 3px 0 rgba(255,255,255,.22); }
+  .theme-crystal .gem { display: block; width: 8px; height: 8px; background: #ffd84a; box-shadow: 2px 2px 0 #0a0f3a; transform: rotate(45deg); }
+  .theme-crystal .portrait { margin: 4px; border: 4px solid var(--bcol); outline: 4px solid #0a0c24; box-shadow: inset 0 0 0 3px var(--c4); background: #0a0f40; }
+  .theme-crystal .arrow { filter: drop-shadow(2px 2px 0 #0a0f3a); }
 
-  .portrait {
-    flex: none; width: var(--portrait); height: var(--portrait);
-    border: 4px solid var(--border); outline: 4px solid var(--outline);
-    background: rgba(10, 15, 64, .6); margin: 4px;
-  }
-  .win.no-portrait .portrait { display: none; }
-  .portrait canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  /* ===== Parchment Scroll ===== */
+  .theme-parchment { padding: 32px 34px 30px 28px; gap: 22px; --arrow: #3b1f0d; }
+  .theme-parchment::before { border-radius: 3px; background: #ecd9a8; box-shadow: 8px 8px 0 rgba(0,0,0,.4); }
+  .theme-parchment::after { border-radius: 3px; border: 4px solid #3b1f0d; outline: 3px solid #a0713b; outline-offset: -12px; }
+  .theme-parchment .tab { left: 28px; bottom: calc(100% - 8px); padding: 7px 22px 9px; }
+  .theme-parchment .tab::before { background: #9b2c2c; }
+  .theme-parchment .tab::after { border: 3px solid #3b1f0d; box-shadow: 4px 4px 0 #3b1f0d; }
+  .theme-parchment .portrait { border: 4px solid #3b1f0d; background: #b08a52; }
 
-  .body { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 4px; }
+  /* ===== Pocket Monochrome ===== */
+  .theme-pocket { padding: 26px 32px 30px 26px; gap: 22px; --arrow: #d03a3a; }
+  .theme-pocket::before { border-radius: 12px; background: #f8f8f0; box-shadow: 0 6px 0 rgba(0,0,0,.35); }
+  .theme-pocket::after { border-radius: 12px; border: 4px solid #202020; outline: 3px solid #6a8ca8; outline-offset: -10px; }
+  .theme-pocket .tab { left: 6px; bottom: calc(100% + 10px); padding: 11px 15px; }
+  .theme-pocket .tab::before { border-radius: 10px; background: #f8f8f0; }
+  .theme-pocket .tab::after { border-radius: 10px; border: 4px solid #202020; outline: 2px solid #6a8ca8; outline-offset: -9px; }
+  .theme-pocket .portrait { border: 4px solid #202020; border-radius: 8px; background: #f8f8f0; }
 
-  /* blinking "next" arrow, drawn as pixels */
-  .arrow {
-    position: absolute; right: 16px; bottom: 12px;
-    width: 14px; height: 8px; background: var(--textc);
-    clip-path: polygon(0 0, 100% 0, 100% 25%, 86% 25%, 86% 50%, 71% 50%, 71% 75%, 57% 75%, 57% 100%, 43% 100%, 43% 75%, 29% 75%, 29% 50%, 14% 50%, 14% 25%, 0 25%);
-    visibility: hidden; animation: blink 700ms steps(1, end) infinite;
-  }
-  .win.done .arrow { visibility: visible; }
-  @keyframes blink { 0% { transform: translateY(0); opacity: 1; } 50% { transform: translateY(3px); opacity: .25; } }
+  /* ===== Royal Gold ===== */
+  .theme-royal { padding: 36px 38px 32px 36px; gap: 24px; --arrow: #f0c860; }
+  .theme-royal::before { border-radius: 4px; background: #24113a; box-shadow: 8px 10px 0 4px rgba(0,0,0,.4); }
+  .theme-royal::after { border-radius: 4px; border: 5px solid #d4a63a; box-shadow: 0 0 0 3px #3a1f08; outline: 2px solid #8a6a24; outline-offset: -10px; }
+  .theme-royal .tab { left: 40px; top: 0; transform: translateY(-58%); padding: 8px 22px; }
+  .theme-royal .tab::before { background: #d4a63a; }
+  .theme-royal .tab::after { border: 3px solid #3a1f08; box-shadow: inset 0 0 0 2px #f0c860; }
+  .theme-royal .corner { display: block; width: 14px; height: 14px; background: #f0c860; border: 3px solid #3a1f08; transform: rotate(45deg); }
+  .theme-royal .c-tl { left: -12px; top: -12px; } .theme-royal .c-tr { right: -12px; top: -12px; }
+  .theme-royal .c-bl { left: -12px; bottom: -12px; } .theme-royal .c-br { right: -12px; bottom: -12px; }
+  .theme-royal .portrait { margin: 3px; border: 4px solid #d4a63a; outline: 3px solid #3a1f08; background: #3c1f5e; }
+
+  /* ===== Neon Terminal ===== */
+  .theme-neon { padding: 28px 34px 30px 28px; gap: 22px; --arrow: #39e6e0; }
+  .theme-neon::before { background-color: #042028; background-image: repeating-linear-gradient(180deg, transparent 0 3px, rgba(57,230,224,.08) 3px 4px); }
+  .theme-neon::after { border: 2px solid #39e6e0; box-shadow: 0 0 14px rgba(57,230,224,.35), inset 0 0 10px rgba(57,230,224,.15); }
+  .theme-neon .tab { left: 30px; bottom: calc(100% + 8px); padding: 8px 28px 8px 22px; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+  .theme-neon .tab::before { background: #39e6e0; }
+  .theme-neon .corner { display: block; width: 22px; height: 22px; border: 0 solid #a8fff8; }
+  .theme-neon .c-tl { left: -7px; top: -7px; border-left-width: 4px; border-top-width: 4px; }
+  .theme-neon .c-tr { right: -7px; top: -7px; border-right-width: 4px; border-top-width: 4px; }
+  .theme-neon .c-bl { left: -7px; bottom: -7px; border-left-width: 4px; border-bottom-width: 4px; }
+  .theme-neon .c-br { right: -7px; bottom: -7px; border-right-width: 4px; border-bottom-width: 4px; }
+  .theme-neon .portrait { border: 2px solid #39e6e0; box-shadow: 0 0 8px rgba(57,230,224,.5); background: #021418; }
+  .theme-neon .arrow { clip-path: none; width: 12px; height: 20px; bottom: 14px; animation: cursor 1s steps(1, end) infinite; }
+  @keyframes cursor { 0% { opacity: 1; } 50% { opacity: 0; } }
+
+  /* ===== Cozy Wood ===== */
+  .theme-wood { padding: 32px 38px 34px 32px; gap: 20px; --arrow: #8b5a2b; }
+  .theme-wood::before { border-radius: 10px; border: 13px solid transparent;
+    background: linear-gradient(#f6ecd0, #f6ecd0) padding-box, repeating-linear-gradient(180deg, #8b5a2b 0 7px, #74471f 7px 9px) border-box;
+    box-shadow: 6px 8px 0 rgba(0,0,0,.4); }
+  .theme-wood::after { border-radius: 10px; border: 3px solid #3d2410; outline: 3px solid #3d2410; outline-offset: -16px; }
+  .theme-wood .tab { left: 22px; bottom: calc(100% - 3px); padding: 8px 18px 7px; }
+  .theme-wood .tab::before { border-radius: 10px 10px 0 0; background: #5c9a3a; }
+  .theme-wood .tab::after { border-radius: 10px 10px 0 0; border: 3px solid #24431a; border-bottom: 0; box-shadow: inset 0 3px 0 #86c25c; }
+  .theme-wood .portrait { border: 3px solid #3d2410; border-radius: 4px; background: #cfe3a8; }
 </style>
 </head>
 <body>
 <div id="stage">
   <div class="win" id="win">
-    <div class="tab"><canvas class="txt" id="tabName"></canvas></div>
+    <div class="tab"><span class="gem"></span><canvas class="txt" id="tabName"></canvas></div>
+    <div class="corner c-tl"></div><div class="corner c-tr"></div><div class="corner c-bl"></div><div class="corner c-br"></div>
     <div class="portrait"><canvas id="pic" width="104" height="104"></canvas></div>
     <div class="body">
       <canvas class="txt inside-name" id="inName"></canvas>
@@ -104,13 +163,26 @@
 
 <script>
 (() => {
+  // ---------------- box styles ----------------
+  // tab / box: the colour behind the name, used to keep chatter colours readable (null = from Box colour)
+  const THEMES = {
+    crystal:   { tab: null,      box: null },
+    parchment: { tab: '#9b2c2c', box: '#ecd9a8' },
+    pocket:    { tab: '#f8f8f0', box: '#f8f8f0' },
+    royal:     { tab: '#d4a63a', box: '#24113a' },
+    neon:      { tab: '#39e6e0', box: '#042028' },
+    wood:      { tab: '#5c9a3a', box: '#f6ecd0' },
+  };
+
   // ---------------- settings ----------------
   const DEFAULTS = {
-    font: 'Press Start 2P', size: 18, chunk: 1, lineHeight: 1.6,
+    boxStyle: 'crystal',
+    font: 'Press Start 2P', size: 16, chunk: 1, lineHeight: 2,
+    nameFont: '', nameSize: 13, shadowColor: '#0a0f3a',
     cps: 28, hold: 7, vol: 0.15, pitch: 620,
-    boxColor: '#2238b0', boxOpacity: 0.92, borderColor: '#f2f2f2', borderOpacity: 1,
-    textColor: '#ffffff', nameColor: '#ffd84a', shadow: true,
-    nameStyle: 'tab', portrait: true, portraitSize: 104, pixels: 20, colors: 8,
+    boxColor: '#2440b8', boxOpacity: 1, borderColor: '#f2f2f2', borderOpacity: 1,
+    textColor: '#ffffff', nameColor: '#ffd84a', nameColorMode: 'user', shadow: true,
+    nameStyle: 'tab', portrait: true, portraitSize: 100, pixels: 20, colors: 8,
     pos: 'bottom-left', maxw: 760,
     pageLines: 3, pageChars: 0, pageDelay: 2.5,   // 0 = no limit
   };
@@ -124,7 +196,10 @@
     if (!incoming || typeof incoming !== 'object') return;
     const n = { ...S, ...incoming };
     // sanity-check everything, since it arrives over the network
+    n.boxStyle = THEMES[n.boxStyle] ? n.boxStyle : 'crystal';
     n.font = /^[A-Za-z0-9 ]{1,40}$/.test(n.font) ? n.font : DEFAULTS.font;
+    n.nameFont = /^[A-Za-z0-9 ]{0,40}$/.test(n.nameFont || '') ? (n.nameFont || '') : '';
+    n.nameSize = clamp(n.nameSize, 6, 72, DEFAULTS.nameSize);
     n.size = clamp(n.size, 6, 96, DEFAULTS.size);
     n.chunk = Math.round(clamp(n.chunk, 1, 8, 1));
     n.lineHeight = clamp(n.lineHeight, 1, 3, DEFAULTS.lineHeight);
@@ -134,8 +209,9 @@
     n.pitch = clamp(n.pitch, 80, 2000, DEFAULTS.pitch);
     n.boxOpacity = clamp(n.boxOpacity, 0, 1, 1);
     n.borderOpacity = clamp(n.borderOpacity, 0, 1, 1);
-    for (const k of ['boxColor', 'borderColor', 'textColor', 'nameColor']) if (!isColor(n[k])) n[k] = DEFAULTS[k];
+    for (const k of ['boxColor', 'borderColor', 'textColor', 'nameColor', 'shadowColor']) if (!isColor(n[k])) n[k] = DEFAULTS[k];
     n.shadow = !!n.shadow; n.portrait = !!n.portrait;
+    n.nameColorMode = n.nameColorMode === 'custom' ? 'custom' : 'user';
     n.nameStyle = n.nameStyle === 'inside' ? 'inside' : 'tab';
     n.portraitSize = clamp(n.portraitSize, 32, 300, DEFAULTS.portraitSize);
     n.pixels = Math.round(clamp(n.pixels, 4, 128, DEFAULTS.pixels));
@@ -157,22 +233,47 @@
   const root = document.documentElement.style;
 
   function applyStyle() {
-    const base = rgb(S.boxColor), a = S.boxOpacity, ba = S.borderOpacity;
-    const light = mix(base, [255, 255, 255], 0.22), dark = mix(base, [0, 0, 0], 0.5);
-    root.setProperty('--bg', `linear-gradient(180deg, ${rgba(light, a)} 0%, ${rgba(base, a)} 50%, ${rgba(dark, a)} 100%)`);
-    root.setProperty('--tabbg', `linear-gradient(180deg, ${rgba(light, a)} 0%, ${rgba(base, a)} 100%)`);
-    root.setProperty('--bevel', rgba(mix(base, [255, 255, 255], 0.45), a * 0.9));
-    root.setProperty('--border', rgba(rgb(S.borderColor), ba));
-    root.setProperty('--outline', rgba([7, 7, 26], ba));
-    root.setProperty('--drop', rgba([0, 0, 0], 0.35 * Math.max(a, ba * 0.5)));
-    root.setProperty('--textc', S.textColor);
+    const base = rgb(S.boxColor), W = [255, 255, 255], K = [0, 0, 0];
+    const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+    root.setProperty('--c0', hex(mix(base, W, 0.32)));
+    root.setProperty('--c1', hex(mix(base, W, 0.18)));
+    root.setProperty('--c2', S.boxColor);
+    root.setProperty('--c3', hex(mix(base, K, 0.35)));
+    root.setProperty('--c4', hex(mix(base, K, 0.58)));
+    root.setProperty('--c5', hex(mix(base, W, 0.5)));
+    root.setProperty('--bcol', S.borderColor);
+    root.setProperty('--boxA', S.boxOpacity);
+    root.setProperty('--borderA', S.borderOpacity);
     root.setProperty('--portrait', S.portraitSize + 'px');
     stage.className = '';
     const [v, h] = S.pos.split('-');
     stage.classList.add(v === 'top' ? 'top' : 'bottom', ['left', 'right', 'center'].includes(h) ? h : 'left');
+    Object.keys(THEMES).forEach(t => win.classList.toggle('theme-' + t, t === S.boxStyle));
     win.classList.toggle('name-tab', S.nameStyle === 'tab');
     win.classList.toggle('name-inside', S.nameStyle === 'inside');
     win.classList.toggle('no-portrait', !S.portrait);
+  }
+
+  // ---------------- readable name colours ----------------
+  const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const lum = c => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const toHex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+  function nameBg() {
+    const t = THEMES[S.boxStyle], k = S.nameStyle === 'tab' ? 'tab' : 'box';
+    if (t[k]) return rgb(t[k]);
+    return k === 'tab' ? mix(rgb(S.boxColor), [255, 255, 255], 0.25) : rgb(S.boxColor);
+  }
+  const nameOnLight = () => lum(nameBg()) > 0.35;
+
+  // Chatter's own Twitch colour, nudged lighter or darker until it reads clearly on the tab/box
+  function nameColorFor(msg) {
+    if (S.nameColorMode !== 'user' || !isColor(msg.color || '')) return S.nameColor;
+    const bg = nameBg();
+    const target = lum(bg) > 0.35 ? [0, 0, 0] : [255, 255, 255];
+    let c = rgb(msg.color);
+    for (let i = 0; i < 12 && contrast(c, bg) < 4.5; i++) c = mix(c, target, 0.15);
+    return toHex(c);
   }
 
   // ---------------- fonts (any Google Font by name) ----------------
@@ -196,18 +297,19 @@
   // Text is drawn small (size ÷ chunkiness), snapped to hard pixels, then blown up
   // with nearest-neighbour scaling - that's what gives the low-res retro look.
   const meas = document.createElement('canvas').getContext('2d');
-  const fontStr = px => `${px}px "${S.font}", monospace`;
+  const fontStr = (px, fam = S.font) => `${px}px "${fam}", monospace`;
   const lowSize = displayPx => Math.max(4, Math.round(displayPx / S.chunk));
 
-  function renderLines(cv, lines, color, displayPx, minLines = 1) {
-    const k = S.chunk, fs = lowSize(displayPx), lh = Math.round(fs * S.lineHeight);
-    const sh = S.shadow ? (k > 1 ? 1 : 2) : 0;
-    meas.font = fontStr(fs);
+  function renderLines(cv, lines, color, displayPx, minLines = 1, opt = {}) {
+    const fam = opt.font || S.font, lhf = opt.lineHeight || S.lineHeight;
+    const k = S.chunk, fs = lowSize(displayPx), lh = Math.round(fs * lhf);
+    const sh = (opt.shadow ?? S.shadow) ? (k > 1 ? 1 : 2) : 0;
+    meas.font = fontStr(fs, fam);
     const maxW = Math.max(0, ...lines.map(l => meas.measureText(l).width));
     const W = Math.ceil(maxW) + sh + 2, H = Math.max(lines.length, minLines) * lh + sh;
     const low = document.createElement('canvas'); low.width = W; low.height = H;
     const c = low.getContext('2d');
-    c.font = fontStr(fs); c.fillStyle = color; c.textBaseline = 'middle';
+    c.font = fontStr(fs, fam); c.fillStyle = color; c.textBaseline = 'middle';
     lines.forEach((l, i) => c.fillText(l, 1, Math.round(i * lh + lh / 2)));
     if (k > 1) { // snap anti-aliased edges to solid pixels
       const d = c.getImageData(0, 0, W, H), p = d.data;
@@ -222,7 +324,7 @@
       const sc = s.getContext('2d');
       sc.drawImage(low, 0, 0);
       sc.globalCompositeOperation = 'source-in';
-      sc.fillStyle = 'rgba(0,0,0,.9)'; sc.fillRect(0, 0, W, H);
+      sc.fillStyle = S.shadowColor; sc.fillRect(0, 0, W, H);
       o.drawImage(s, sh, sh);
     }
     o.drawImage(low, 0, 0);
@@ -344,12 +446,14 @@
     state = 'opening';
     clearTimers();
     applyStyle();
-    await loadFont(S.font);
+    await Promise.all([loadFont(S.font), S.nameFont ? loadFont(S.nameFont) : null]);
     await drawPortrait(msg.avatar);
     if (my !== token) return;
     const name = msg.name || msg.login || '???';
-    renderLines(tabName, [name], S.nameColor, S.size * 0.85);
-    renderLines(inName, [name], S.nameColor, S.size * 0.85);
+    const nc = nameColorFor(msg);
+    const nameOpt = { font: S.nameFont || S.font, lineHeight: 1.15, shadow: S.shadow && !nameOnLight() };
+    renderLines(tabName, [name], nc, S.nameSize, 1, nameOpt);
+    renderLines(inName, [name], nc, S.nameSize, 1, nameOpt);
     renderLines(textCv, [], S.textColor, S.size);
     textwrap.style.minWidth = textwrap.style.minHeight = '0px';
     win.className = win.className.replace(/\b(opening|closing|done|hidden-content|show)\b/g, '').trim();
@@ -377,7 +481,13 @@
   const textwrap = document.getElementById('textwrap');
   function type(str, my) {
     state = 'typing';
-    const pages = paginate(wrap(str, S.size, S.maxw).map(l => Array.from(l)));
+    const wrapped = wrap(str, S.size, S.maxw);
+    const pages = paginate(wrapped.map(l => Array.from(l)));
+    // width of the widest line in the whole message - the box jumps to this once text wraps
+    meas.font = fontStr(lowSize(S.size));
+    const sh = S.shadow ? (S.chunk > 1 ? 1 : 2) : 0;
+    const fullWidth = (Math.ceil(Math.max(0, ...wrapped.map(l => meas.measureText(l).width))) + sh + 2) * S.chunk;
+    let widened = false;
     const speed = 1000 / S.cps;
     let pg = 0, total = 0;
     textwrap.style.minWidth = textwrap.style.minHeight = '0px';
@@ -399,6 +509,10 @@
           visible.push(l.slice(0, take).join(''));
           if (take === left) ch = l[take - 1];
           left -= take;
+        }
+        if (!widened && visible.length > 1) { // text wrapped: snap the box out to full width
+          widened = true;
+          textwrap.style.minWidth = Math.max(parseFloat(textwrap.style.minWidth) || 0, fullWidth) + 'px';
         }
         renderLines(textCv, visible, S.textColor, S.size);
         if (ch && !/\s/.test(ch)) blip();
@@ -431,7 +545,7 @@
     win.classList.add('done');
     if (isPreview) return;
     if (pending) return later(close, 600);
-    if (S.hold > 0) later(close, (S.hold + len * 0.03) * 1000);
+    if (S.hold > 0) later(close, S.hold * 1000);   // exactly what's set in Style
   }
 
   function close() {
