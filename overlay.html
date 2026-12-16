@@ -5,27 +5,15 @@
 <title>Otacat - JRPG chat bubble overlay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=block" rel="stylesheet">
 <!--
-  OBS Browser Source settings: Width 1920, Height 1080, tick "Control audio via OBS".
-  Copy the exact overlay URL from the control panel - it ends in #<your secret room code>.
-  URL options go BEFORE the #, e.g. overlay.html?pos=bottom-center&speed=30#yourcode
-    pos     bottom-left | bottom-center | bottom-right | top-left | top-center | top-right   (default bottom-left)
-    speed   ms per character while typing (default 35)
-    hold    seconds to stay after typing finishes; 0 = stay until you click Hide (default 7)
-    vol     typing sound volume 0-1 (default 0.15; 0 = mute)
-    pitch   typing blip pitch in Hz (default 620)
-    pixels  avatar pixel grid, smaller = chunkier (default 20)
-    colors  colour levels per channel for the avatar (default 8; 32 = SNES 15-bit)
-    size    font size in px (default 18)
-    maxw    max text width in px before wrapping (default 760)
+  OBS Browser Source: Width 1920, Height 1080, tick "Control audio via OBS".
+  Use the exact overlay link from the control panel (it ends in #<your secret room code>).
+  All styling is set from the control panel's Style tab and arrives with each message.
 -->
 <style>
-  :root { --font: 18px; --maxw: 760px; --portrait: 104px; }
   html, body { margin: 0; background: transparent; overflow: hidden; }
-  body { font-family: 'Press Start 2P', monospace; -webkit-font-smoothing: none; }
 
-  #stage { position: fixed; padding: 56px; }
+  #stage { position: fixed; padding: 120px 56px 56px; }
   #stage.bottom { bottom: 0; } #stage.top { top: 0; }
   #stage.left { left: 0; } #stage.right { right: 0; }
   #stage.center { left: 50%; transform: translateX(-50%); }
@@ -34,18 +22,14 @@
     display: none; position: relative;
     align-items: flex-start; gap: 22px;
     padding: 20px 26px 26px 20px;
-    background: linear-gradient(180deg, #3552d0 0%, #1c2c98 50%, #0d1566 100%);
-    border: 4px solid #f2f2f2;
+    background: var(--bg);
+    border: 4px solid var(--border);
     border-radius: 6px;
-    box-shadow:
-      0 0 0 4px #07071a,            /* dark outer outline */
-      inset 0 0 0 3px #6b7ff0,      /* light inner bevel */
-      inset 0 -6px 0 3px #0a1050,   /* dark bottom bevel */
-      8px 10px 0 6px rgba(0,0,0,.35); /* drop shadow */
+    box-shadow: 0 0 0 4px var(--outline), inset 0 0 0 3px var(--bevel), 8px 10px 0 6px var(--drop);
     transform-origin: center;
   }
   .win.show { display: flex; }
-  .win.hidden-content > * { visibility: hidden; }
+  .win.hidden-content .portrait, .win.hidden-content .body, .win.hidden-content .arrow { visibility: hidden; }
   .win.opening { animation: openWin 420ms both; }
   .win.closing { animation: closeWin 360ms both; }
 
@@ -70,48 +54,49 @@
     100% { transform: scale(0, 0); }
   }
 
+  /* Name tab sitting on top of the box like its own little window */
+  .tab {
+    position: absolute; left: 14px; bottom: 100%; margin-bottom: 6px;
+    padding: 8px 14px 6px;
+    background: var(--tabbg);
+    border: 4px solid var(--border); border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    box-shadow: 0 -4px 0 0 var(--outline), -4px 0 0 0 var(--outline), 4px 0 0 0 var(--outline), inset 0 0 0 3px var(--bevel);
+  }
+  .win.name-inside .tab { display: none; }
+  .win.name-tab .inside-name { display: none; }
+  canvas.txt { display: block; image-rendering: pixelated; }
+  .textwrap { min-width: 0; min-height: 0; }
+
   .portrait {
     flex: none; width: var(--portrait); height: var(--portrait);
-    border: 4px solid #f2f2f2; outline: 4px solid #07071a;
-    background: #0a0f40; margin: 4px;
+    border: 4px solid var(--border); outline: 4px solid var(--outline);
+    background: rgba(10, 15, 64, .6); margin: 4px;
   }
+  .win.no-portrait .portrait { display: none; }
   .portrait canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 
-  .body { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding-top: 4px; }
-  .name {
-    align-self: flex-start;
-    font-size: calc(var(--font) * .85); line-height: 1;
-    color: #ffd84a; text-shadow: 3px 3px 0 #2a1600;
-    padding: 6px 10px 6px 8px; background: rgba(0,0,0,.35);
-    border-left: 4px solid #ffd84a;
-  }
-  .text {
-    font-size: var(--font); line-height: 1.75; color: #fff;
-    text-shadow: 3px 3px 0 #000;
-    max-width: var(--maxw);
-    min-height: calc(var(--font) * 1.75);
-    white-space: pre-wrap; overflow-wrap: anywhere;
-  }
+  .body { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 4px; }
 
   /* blinking "next" arrow, drawn as pixels */
   .arrow {
     position: absolute; right: 16px; bottom: 12px;
-    width: 14px; height: 8px; background: #fff;
+    width: 14px; height: 8px; background: var(--textc);
     clip-path: polygon(0 0, 100% 0, 100% 25%, 86% 25%, 86% 50%, 71% 50%, 71% 75%, 57% 75%, 57% 100%, 43% 100%, 43% 75%, 29% 75%, 29% 50%, 14% 50%, 14% 25%, 0 25%);
     visibility: hidden; animation: blink 700ms steps(1, end) infinite;
   }
   .win.done .arrow { visibility: visible; }
-  .win.hidden-content.done .arrow { visibility: hidden; }
   @keyframes blink { 0% { transform: translateY(0); opacity: 1; } 50% { transform: translateY(3px); opacity: .25; } }
 </style>
 </head>
 <body>
 <div id="stage">
   <div class="win" id="win">
+    <div class="tab"><canvas class="txt" id="tabName"></canvas></div>
     <div class="portrait"><canvas id="pic" width="104" height="104"></canvas></div>
     <div class="body">
-      <div class="name" id="name"></div>
-      <div class="text" id="text"></div>
+      <canvas class="txt inside-name" id="inName"></canvas>
+      <div class="textwrap" id="textwrap"><canvas class="txt" id="text"></canvas></div>
     </div>
     <div class="arrow"></div>
   </div>
@@ -119,99 +104,211 @@
 
 <script>
 (() => {
-  const P = new URLSearchParams(location.search);
-  const num = (k, d) => { const v = parseFloat(P.get(k)); return Number.isFinite(v) ? v : d; };
-  const cfg = {
-    pos: (P.get('pos') || 'bottom-left').toLowerCase(),
-    speed: num('speed', 35),
-    hold: num('hold', 7),
-    vol: num('vol', 0.15),
-    pitch: num('pitch', 620),
-    pixels: Math.max(6, Math.round(num('pixels', 20))),
-    colors: Math.max(2, Math.round(num('colors', 8))),
-    size: num('size', 18),
-    maxw: num('maxw', 760),
+  // ---------------- settings ----------------
+  const DEFAULTS = {
+    font: 'Press Start 2P', size: 18, chunk: 1, lineHeight: 1.6,
+    cps: 28, hold: 7, vol: 0.15, pitch: 620,
+    boxColor: '#2238b0', boxOpacity: 0.92, borderColor: '#f2f2f2', borderOpacity: 1,
+    textColor: '#ffffff', nameColor: '#ffd84a', shadow: true,
+    nameStyle: 'tab', portrait: true, portraitSize: 104, pixels: 20, colors: 8,
+    pos: 'bottom-left', maxw: 760,
+    pageLines: 3, pageChars: 0, pageDelay: 2.5,   // 0 = no limit
   };
-  document.documentElement.style.setProperty('--font', cfg.size + 'px');
-  document.documentElement.style.setProperty('--maxw', cfg.maxw + 'px');
-  document.documentElement.style.setProperty('--portrait', Math.round(cfg.size * 5.8) + 'px');
+  let S = { ...DEFAULTS };
+  try { Object.assign(S, JSON.parse(localStorage.getItem('overlaySettings') || '{}')); } catch {}
+  const isPreview = location.hash === '#preview';
+  const clamp = (v, a, b, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
+  const isColor = c => /^#[0-9a-f]{6}$/i.test(c);
 
+  function setSettings(incoming) {
+    if (!incoming || typeof incoming !== 'object') return;
+    const n = { ...S, ...incoming };
+    // sanity-check everything, since it arrives over the network
+    n.font = /^[A-Za-z0-9 ]{1,40}$/.test(n.font) ? n.font : DEFAULTS.font;
+    n.size = clamp(n.size, 6, 96, DEFAULTS.size);
+    n.chunk = Math.round(clamp(n.chunk, 1, 8, 1));
+    n.lineHeight = clamp(n.lineHeight, 1, 3, DEFAULTS.lineHeight);
+    n.cps = clamp(n.cps, 2, 200, DEFAULTS.cps);
+    n.hold = clamp(n.hold, 0, 600, DEFAULTS.hold);
+    n.vol = clamp(n.vol, 0, 1, DEFAULTS.vol);
+    n.pitch = clamp(n.pitch, 80, 2000, DEFAULTS.pitch);
+    n.boxOpacity = clamp(n.boxOpacity, 0, 1, 1);
+    n.borderOpacity = clamp(n.borderOpacity, 0, 1, 1);
+    for (const k of ['boxColor', 'borderColor', 'textColor', 'nameColor']) if (!isColor(n[k])) n[k] = DEFAULTS[k];
+    n.shadow = !!n.shadow; n.portrait = !!n.portrait;
+    n.nameStyle = n.nameStyle === 'inside' ? 'inside' : 'tab';
+    n.portraitSize = clamp(n.portraitSize, 32, 300, DEFAULTS.portraitSize);
+    n.pixels = Math.round(clamp(n.pixels, 4, 128, DEFAULTS.pixels));
+    n.colors = Math.round(clamp(n.colors, 2, 32, DEFAULTS.colors));
+    n.maxw = clamp(n.maxw, 150, 1800, DEFAULTS.maxw);
+    n.pageLines = Math.round(clamp(n.pageLines, 0, 20, DEFAULTS.pageLines));
+    n.pageChars = Math.round(clamp(n.pageChars, 0, 500, 0));
+    n.pageDelay = clamp(n.pageDelay, 0.3, 30, DEFAULTS.pageDelay);
+    S = n;
+    if (!isPreview) try { localStorage.setItem('overlaySettings', JSON.stringify(S)); } catch {}
+  }
+
+  // ---------------- colours & layout ----------------
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const mix = (c, t, f) => c.map((v, i) => Math.round(v + (t[i] - v) * f));
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
   const stage = document.getElementById('stage');
-  const [v, h] = cfg.pos.split('-');
-  stage.classList.add(v === 'top' ? 'top' : 'bottom', ['left', 'right', 'center'].includes(h) ? h : 'left');
-
   const win = document.getElementById('win');
-  const nameEl = document.getElementById('name');
-  const textEl = document.getElementById('text');
-  const pic = document.getElementById('pic');
+  const root = document.documentElement.style;
+
+  function applyStyle() {
+    const base = rgb(S.boxColor), a = S.boxOpacity, ba = S.borderOpacity;
+    const light = mix(base, [255, 255, 255], 0.22), dark = mix(base, [0, 0, 0], 0.5);
+    root.setProperty('--bg', `linear-gradient(180deg, ${rgba(light, a)} 0%, ${rgba(base, a)} 50%, ${rgba(dark, a)} 100%)`);
+    root.setProperty('--tabbg', `linear-gradient(180deg, ${rgba(light, a)} 0%, ${rgba(base, a)} 100%)`);
+    root.setProperty('--bevel', rgba(mix(base, [255, 255, 255], 0.45), a * 0.9));
+    root.setProperty('--border', rgba(rgb(S.borderColor), ba));
+    root.setProperty('--outline', rgba([7, 7, 26], ba));
+    root.setProperty('--drop', rgba([0, 0, 0], 0.35 * Math.max(a, ba * 0.5)));
+    root.setProperty('--textc', S.textColor);
+    root.setProperty('--portrait', S.portraitSize + 'px');
+    stage.className = '';
+    const [v, h] = S.pos.split('-');
+    stage.classList.add(v === 'top' ? 'top' : 'bottom', ['left', 'right', 'center'].includes(h) ? h : 'left');
+    win.classList.toggle('name-tab', S.nameStyle === 'tab');
+    win.classList.toggle('name-inside', S.nameStyle === 'inside');
+    win.classList.toggle('no-portrait', !S.portrait);
+  }
+
+  // ---------------- fonts (any Google Font by name) ----------------
+  const fontLoads = new Map();
+  function loadFont(name) {
+    if (!fontLoads.has(name)) {
+      fontLoads.set(name, new Promise(resolve => {
+        const done = () => document.fonts.load(`16px "${name}"`).then(resolve, resolve);
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(name).replace(/%20/g, '+') + '&display=block';
+        link.onload = done; link.onerror = resolve;
+        document.head.appendChild(link);
+        setTimeout(resolve, 4000);
+      }));
+    }
+    return fontLoads.get(name);
+  }
+
+  // ---------------- chunky pixel text renderer ----------------
+  // Text is drawn small (size ÷ chunkiness), snapped to hard pixels, then blown up
+  // with nearest-neighbour scaling - that's what gives the low-res retro look.
+  const meas = document.createElement('canvas').getContext('2d');
+  const fontStr = px => `${px}px "${S.font}", monospace`;
+  const lowSize = displayPx => Math.max(4, Math.round(displayPx / S.chunk));
+
+  function renderLines(cv, lines, color, displayPx, minLines = 1) {
+    const k = S.chunk, fs = lowSize(displayPx), lh = Math.round(fs * S.lineHeight);
+    const sh = S.shadow ? (k > 1 ? 1 : 2) : 0;
+    meas.font = fontStr(fs);
+    const maxW = Math.max(0, ...lines.map(l => meas.measureText(l).width));
+    const W = Math.ceil(maxW) + sh + 2, H = Math.max(lines.length, minLines) * lh + sh;
+    const low = document.createElement('canvas'); low.width = W; low.height = H;
+    const c = low.getContext('2d');
+    c.font = fontStr(fs); c.fillStyle = color; c.textBaseline = 'middle';
+    lines.forEach((l, i) => c.fillText(l, 1, Math.round(i * lh + lh / 2)));
+    if (k > 1) { // snap anti-aliased edges to solid pixels
+      const d = c.getImageData(0, 0, W, H), p = d.data;
+      for (let i = 3; i < p.length; i += 4) p[i] = p[i] >= 80 ? 255 : 0;
+      c.putImageData(d, 0, 0);
+    }
+    cv.width = W; cv.height = H;
+    const o = cv.getContext('2d');
+    o.clearRect(0, 0, W, H);
+    if (sh) {
+      const s = document.createElement('canvas'); s.width = W; s.height = H;
+      const sc = s.getContext('2d');
+      sc.drawImage(low, 0, 0);
+      sc.globalCompositeOperation = 'source-in';
+      sc.fillStyle = 'rgba(0,0,0,.9)'; sc.fillRect(0, 0, W, H);
+      o.drawImage(s, sh, sh);
+    }
+    o.drawImage(low, 0, 0);
+    cv.style.width = W * k + 'px'; cv.style.height = H * k + 'px';
+  }
+
+  function wrap(text, displayPx, maxDisplayW) {
+    meas.font = fontStr(lowSize(displayPx));
+    const maxW = maxDisplayW / S.chunk;
+    const fits = s => meas.measureText(s).width <= maxW;
+    const lines = [];
+    for (const para of text.split('\n')) {
+      let line = '';
+      for (const word of para.split(' ')) {
+        const cand = line ? line + ' ' + word : word;
+        if (fits(cand)) { line = cand; continue; }
+        if (line) { lines.push(line); line = ''; }
+        if (fits(word)) { line = word; continue; }
+        for (const ch of Array.from(word)) { // a single word longer than the box
+          if (line && !fits(line + ch)) { lines.push(line); line = ''; }
+          line += ch;
+        }
+      }
+      lines.push(line);
+    }
+    return lines;
+  }
 
   // ---------------- 16-bit style sound (generated, no files needed) ----------------
   let actx = null;
   function audio() {
-    if (cfg.vol <= 0) return null;
+    if (S.vol <= 0 || isPreview) return null;
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') actx.resume();
       return actx;
     } catch { return null; }
   }
-  function tone(freq, start, dur, vol, type = 'square', endFreq) {
+  function tone(freq, start, dur, vol) {
     const a = audio(); if (!a) return;
     const t = a.currentTime + start;
     const o = a.createOscillator(), g = a.createGain();
-    o.type = type;
+    o.type = 'square';
     o.frequency.setValueAtTime(freq, t);
-    if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
     o.connect(g); g.connect(a.destination);
     o.start(t); o.stop(t + dur + 0.02);
   }
-  const blip = () => tone(cfg.pitch * (0.95 + Math.random() * 0.1), 0, 0.045, cfg.vol);
-  const openSfx = () => [0, 1, 2, 3].forEach(i => tone(330 * Math.pow(1.26, i), i * 0.045, 0.06, cfg.vol * 0.8));
-  const closeSfx = () => [0, 1, 2].forEach(i => tone(660 / Math.pow(1.26, i), i * 0.045, 0.06, cfg.vol * 0.6));
+  const blip = () => tone(S.pitch * (0.95 + Math.random() * 0.1), 0, 0.045, S.vol);
+  const openSfx = () => [0, 1, 2, 3].forEach(i => tone(330 * Math.pow(1.26, i), i * 0.045, 0.06, S.vol * 0.8));
+  const closeSfx = () => [0, 1, 2].forEach(i => tone(660 / Math.pow(1.26, i), i * 0.045, 0.06, S.vol * 0.6));
 
   // ---------------- pixelated portrait ----------------
-  const CAT = [ // fallback portrait when a user has no avatar
-    '............',
-    '.X........X.',
-    '.XX......XX.',
-    '.XXXXXXXXXX.',
-    'XXXXXXXXXXXX',
-    'XXGGXXXXGGXX',
-    'XXGBXXXXGBXX',
-    'XXXXXPPXXXXX',
-    'XXXXXXXXXXXX',
-    '.XXXXXXXXXX.',
-    '..XXXXXXXX..',
-    '............',
+  const pic = document.getElementById('pic');
+  const CAT = [
+    '............', '.X........X.', '.XX......XX.', '.XXXXXXXXXX.',
+    'XXXXXXXXXXXX', 'XXGGXXXXGGXX', 'XXGBXXXXGBXX', 'XXXXXPPXXXXX',
+    'XXXXXXXXXXXX', '.XXXXXXXXXX.', '..XXXXXXXX..', '............',
   ];
   function drawFallback(ctx) {
-    const S = pic.width, n = CAT.length, cell = S / n;
+    const N = CAT.length, sz = pic.width;
     const pal = { X: '#f2f2f2', G: '#7cf08a', B: '#07071a', P: '#ff8fb0' };
-    ctx.fillStyle = '#0a0f40'; ctx.fillRect(0, 0, S, S);
+    ctx.clearRect(0, 0, sz, sz);
     CAT.forEach((row, y) => [...row].forEach((c, x) => {
-      if (pal[c]) { ctx.fillStyle = pal[c]; ctx.fillRect(Math.floor(x * cell), Math.floor(y * cell), Math.ceil(cell), Math.ceil(cell)); }
+      if (pal[c]) { ctx.fillStyle = pal[c]; ctx.fillRect(Math.floor(x * sz / N), Math.floor(y * sz / N), Math.ceil(sz / N), Math.ceil(sz / N)); }
     }));
   }
   function drawPortrait(url) {
+    pic.width = pic.height = Math.round(S.portraitSize);
     const ctx = pic.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     drawFallback(ctx);
-    if (!url) return Promise.resolve();
+    if (!url || !S.portrait) return Promise.resolve();
     return new Promise(resolve => {
       const img = new Image();
       const timer = setTimeout(resolve, 3000);
       img.onload = () => {
         clearTimeout(timer);
-        const s = cfg.pixels;
+        const s = S.pixels;
         const small = document.createElement('canvas');
         small.width = small.height = s;
         const sc = small.getContext('2d');
-        sc.imageSmoothingEnabled = true;
         sc.drawImage(img, 0, 0, s, s);
-        try { // posterize to a limited retro palette
-          const d = sc.getImageData(0, 0, s, s), px = d.data, L = cfg.colors - 1;
+        try { // reduce to a limited retro palette (needs CORS; skipped if not allowed)
+          const d = sc.getImageData(0, 0, s, s), px = d.data, L = S.colors - 1;
           for (let i = 0; i < px.length; i += 4) {
             for (let c = 0; c < 3; c++) px[i + c] = Math.round(Math.round(px[i + c] / 255 * L) / L * 255);
             px[i + 3] = 255;
@@ -222,7 +319,6 @@
         ctx.drawImage(small, 0, 0, s, s, 0, 0, pic.width, pic.height);
         resolve();
       };
-      // Try a CORS load first (lets us reduce colours); if that fails, load normally (still pixelated)
       img.onerror = () => {
         if (img.crossOrigin) { img.removeAttribute('crossorigin'); img.src = url + (url.includes('?') ? '&' : '?') + 'nc=1'; }
         else { clearTimeout(timer); resolve(); }
@@ -233,56 +329,122 @@
   }
 
   // ---------------- state machine ----------------
+  const tabName = document.getElementById('tabName');
+  const inName = document.getElementById('inName');
+  const textCv = document.getElementById('text');
   let state = 'idle';      // idle | opening | typing | holding | closing
-  let pending = null;      // next message waiting for the box to close
+  let pending = null;
   let timers = [];
+  let token = 0;           // cancels stale async work when a new message interrupts
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 
   async function open(msg) {
+    const my = ++token;
     state = 'opening';
     clearTimers();
+    applyStyle();
+    await loadFont(S.font);
     await drawPortrait(msg.avatar);
-    nameEl.textContent = msg.name || msg.login || '???';
-    textEl.textContent = '';
-    win.className = 'win show hidden-content opening';
+    if (my !== token) return;
+    const name = msg.name || msg.login || '???';
+    renderLines(tabName, [name], S.nameColor, S.size * 0.85);
+    renderLines(inName, [name], S.nameColor, S.size * 0.85);
+    renderLines(textCv, [], S.textColor, S.size);
+    textwrap.style.minWidth = textwrap.style.minHeight = '0px';
+    win.className = win.className.replace(/\b(opening|closing|done|hidden-content|show)\b/g, '').trim();
+    win.classList.add('show', 'hidden-content', 'opening');
     openSfx();
     win.addEventListener('animationend', () => {
-      win.className = 'win show';
-      type(msg.text || '');
+      if (my !== token) return;
+      win.classList.remove('hidden-content', 'opening');
+      type(msg.text || '', my);
     }, { once: true });
   }
 
-  function type(str) {
+  // Split wrapped lines into pages by line count and/or character count
+  function paginate(lines) {
+    const pages = []; let cur = [], chars = 0;
+    for (const l of lines) {
+      const over = cur.length && ((S.pageLines && cur.length >= S.pageLines) || (S.pageChars && chars + l.length > S.pageChars));
+      if (over) { pages.push(cur); cur = []; chars = 0; }
+      cur.push(l); chars += l.length;
+    }
+    if (cur.length) pages.push(cur);
+    return pages.length ? pages : [[]];
+  }
+
+  const textwrap = document.getElementById('textwrap');
+  function type(str, my) {
     state = 'typing';
-    const chars = Array.from(str);
-    let i = 0;
-    const step = () => {
-      if (state !== 'typing') return;
-      if (i >= chars.length) return finish(chars.length);
-      const c = chars[i++];
-      textEl.textContent += c;
-      if (!/\s/.test(c)) blip();
-      later(step, /[.!?]/.test(c) ? cfg.speed * 5 : /[,;:]/.test(c) ? cfg.speed * 3 : cfg.speed);
+    const pages = paginate(wrap(str, S.size, S.maxw).map(l => Array.from(l)));
+    const speed = 1000 / S.cps;
+    let pg = 0, total = 0;
+    textwrap.style.minWidth = textwrap.style.minHeight = '0px';
+
+    const typePage = () => {
+      const lines = pages[pg];
+      const count = lines.reduce((n, l) => n + l.length, 0);
+      total += count;
+      let n = 0;
+      const step = () => {
+        if (state !== 'typing' || my !== token) return;
+        if (n >= count) return pageDone();
+        n++;
+        let left = n, ch = '';
+        const visible = [];
+        for (const l of lines) {
+          if (left <= 0) break;
+          const take = Math.min(left, l.length);
+          visible.push(l.slice(0, take).join(''));
+          if (take === left) ch = l[take - 1];
+          left -= take;
+        }
+        renderLines(textCv, visible, S.textColor, S.size);
+        if (ch && !/\s/.test(ch)) blip();
+        later(step, /[.!?]/.test(ch) ? speed * 5 : /[,;:]/.test(ch) ? speed * 3 : speed);
+      };
+      step();
     };
-    step();
+
+    const pageDone = () => {
+      if (pg >= pages.length - 1) return finish(total);
+      // more to say: show the arrow, wait, then wipe and type the next page
+      win.classList.add('done');
+      later(() => {
+        if (state !== 'typing' || my !== token) return;
+        // keep the box at least as big as it got, so it doesn't collapse between pages
+        textwrap.style.minWidth = Math.max(parseFloat(textwrap.style.minWidth) || 0, textCv.offsetWidth) + 'px';
+        textwrap.style.minHeight = Math.max(parseFloat(textwrap.style.minHeight) || 0, textCv.offsetHeight) + 'px';
+        win.classList.remove('done');
+        tone(S.pitch * 1.5, 0, 0.05, S.vol * 0.7);
+        pg++;
+        renderLines(textCv, [], S.textColor, S.size);
+        typePage();
+      }, S.pageDelay * 1000);
+    };
+    typePage();
   }
 
   function finish(len) {
     state = 'holding';
     win.classList.add('done');
+    if (isPreview) return;
     if (pending) return later(close, 600);
-    if (cfg.hold > 0) later(close, (cfg.hold + len * 0.03) * 1000);
+    if (S.hold > 0) later(close, (S.hold + len * 0.03) * 1000);
   }
 
   function close() {
     if (state === 'idle' || state === 'closing') return;
     clearTimers();
     state = 'closing';
-    win.className = 'win show closing';
+    const my = token;
+    win.classList.remove('opening', 'done');
+    win.classList.add('closing');
     closeSfx();
     win.addEventListener('animationend', () => {
-      win.className = 'win';
+      if (my !== token) return;
+      win.classList.remove('show', 'closing');
       state = 'idle';
       if (pending) { const m = pending; pending = null; open(m); }
     }, { once: true });
@@ -294,9 +456,20 @@
     if (state === 'typing' || state === 'holding') close();
   }
   function hide() { pending = null; if (state === 'typing' || state === 'holding') close(); }
+  function restart(msg) { // preview: jump straight to the new look
+    clearTimers(); pending = null; state = 'idle'; open(msg);
+  }
 
-  // ---------------- connection to the relay (ntfy.sh) ----------------
-  // Your secret room code is everything after the # in this page's URL.
+  // ---------------- inputs ----------------
+  if (isPreview) {
+    window.addEventListener('message', e => {
+      const d = e.data || {};
+      if (d.type === 'preview') { setSettings(d.settings); restart(d.msg); }
+    });
+    return;
+  }
+
+  // Relay (ntfy.sh). Your secret room code is everything after the # in this page's URL.
   const topic = location.hash.slice(1);
   if (/^[A-Za-z0-9_-]{16,64}$/.test(topic)) {
     const es = new EventSource('https://ntfy.sh/' + topic + '/sse');
@@ -305,13 +478,13 @@
         const env = JSON.parse(e.data);
         if (env.event && env.event !== 'message') return;
         const cmd = JSON.parse(env.message);
-        if (cmd.type === 'show') show(cmd.msg);
+        if (cmd.type === 'show') { setSettings(cmd.settings); show(cmd.msg); }
         else if (cmd.type === 'hide') hide();
       } catch {}
     };
   }
 
-  // preview: open overlay.html#demo in a browser
+  // open overlay.html#demo in a browser for a quick look
   if (location.hash === '#demo') {
     document.body.style.background = '#2b2b2b';
     later(() => show({ name: 'Otacat', text: 'A wild chat message appeared! It expands as it types, just like the old SNES days...', avatar: '' }), 400);

@@ -35,6 +35,22 @@
   #setup .row { display: flex; gap: 6px; }
   #setup .row input { flex: 1; font-family: Consolas, monospace; font-size: 12px; }
   #setup p { margin: 8px 0 0; }
+
+  #style { display: none; max-height: 70vh; overflow-y: auto; padding: 10px; background: #12142a; border-bottom: 1px solid var(--line); }
+  #style.open { display: block; }
+  #previewWrap { position: relative; width: 100%; aspect-ratio: 1280 / 420; overflow: hidden; border-radius: 8px; border: 1px solid var(--line);
+    background: repeating-conic-gradient(#2a2f3a 0% 25%, #232733 0% 50%) 0 0 / 24px 24px; }
+  #previewFrame { position: absolute; left: 0; top: 0; width: 1280px; height: 420px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; margin-top: 10px; }
+  .grid h3 { grid-column: 1 / -1; margin: 12px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); }
+  .field { display: flex; flex-direction: column; gap: 3px; padding: 4px 0; }
+  .field .lbl { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .field .lbl b { color: var(--text); font-weight: 600; }
+  .field input[type=range] { width: 100%; accent-color: var(--accent); padding: 0; }
+  .field input[type=color] { width: 100%; height: 30px; padding: 2px; }
+  .field select { background: #0b0c18; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; }
+  .field.check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; }
+  .styleBtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -44,6 +60,7 @@
   <input id="filter" placeholder="Filter messages or names…">
   <button id="test" title="Send a test message to the overlay">Test</button>
   <button id="hide" class="hide" title="Close the speech bubble on stream">Hide bubble</button>
+  <button id="styleToggle" title="Change how the bubble looks">🎨 Style</button>
   <button id="setupToggle" title="Links for OBS">⚙ Links</button>
 </header>
 <div id="setup">
@@ -52,6 +69,16 @@
   <label>Control panel URL (use this for the OBS dock so it shares the same room)</label>
   <div class="row"><input id="panelUrl" readonly><button data-copy="panelUrl">Copy</button></div>
   <p class="hint">The part after # is your secret room code - it is what links this panel to your overlay. Don't show these links on stream.</p>
+</div>
+<div id="style">
+  <div id="previewWrap"><iframe id="previewFrame" src="overlay.html#preview" title="Preview"></iframe></div>
+  <div class="grid" id="styleGrid"></div>
+  <div class="styleBtns">
+    <button id="replay">↻ Replay preview</button>
+    <button id="sendTest">Show test on stream</button>
+    <button id="resetStyle">Reset to defaults</button>
+  </div>
+  <p class="hint">Changes save automatically and go to the overlay with the next message you highlight.</p>
 </div>
 <div class="status">
   <span><span class="dot" id="chatDot"></span><span id="chatStatus">Connecting to chat…</span></span>
@@ -158,7 +185,7 @@
     const m = row._msg;
     const avatar = await avatarFor(m.login);
     try {
-      await publish({ type: 'show', msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), avatar } });
+      await publish({ type: 'show', settings: style, msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), avatar } });
       liveEl?.classList.remove('live');
       liveEl = row; row.classList.add('live');
     } catch (e) {
@@ -167,12 +194,124 @@
   }
 
   $('hide').onclick = () => { publish({ type: 'hide' }).catch(() => {}); liveEl?.classList.remove('live'); liveEl = null; };
-  $('test').onclick = () => {
+  const SAMPLE = 'Testing, testing! This bubble grows as each letter types out, just like a classic 16-bit RPG. Long messages split into pages, and the next page types out after a short pause. Neat, right?';
+  $('test').onclick = $('sendTest').onclick = () => {
     const row = document.createElement('div');
-    row._msg = { name: 'Otacat', login: channel, color: '#ffd84a',
-      text: 'Testing, testing! This bubble grows as each letter types out, just like a classic 16-bit RPG.' };
+    row._msg = { name: 'Otacat', login: channel, color: '#ffd84a', text: SAMPLE };
     highlight(row);
   };
+
+  // ---------- style settings ----------
+  const STYLE_DEFAULTS = {
+    font: 'Press Start 2P', size: 18, chunk: 1, lineHeight: 1.6,
+    cps: 28, hold: 7, vol: 0.15, pitch: 620,
+    boxColor: '#2238b0', boxOpacity: 0.92, borderColor: '#f2f2f2', borderOpacity: 1,
+    textColor: '#ffffff', nameColor: '#ffd84a', shadow: true,
+    nameStyle: 'tab', portrait: true, portraitSize: 104, pixels: 20, colors: 8,
+    pos: 'bottom-left', maxw: 760, pageLines: 3, pageChars: 0, pageDelay: 2.5,
+  };
+  const FONTS = ['Press Start 2P', 'Pixelify Sans', 'Silkscreen', 'VT323', 'DotGothic16', 'Jersey 10', 'Tiny5'];
+  const pct = v => Math.round(v * 100) + '%';
+  const FIELDS = [
+    ['Text'],
+    { k: 'font', label: 'Font', type: 'font' },
+    { k: 'size', label: 'Font size', min: 8, max: 64, step: 1, fmt: v => v + 'px' },
+    { k: 'chunk', label: 'Font resolution (chunkiness)', min: 1, max: 6, step: 1, fmt: v => v == 1 ? 'Sharp' : v + '× pixels' },
+    { k: 'lineHeight', label: 'Line spacing', min: 1, max: 2.5, step: 0.05, fmt: v => v.toFixed(2) },
+    { k: 'textColor', label: 'Text colour', type: 'color' },
+    { k: 'shadow', label: 'Text shadow', type: 'check' },
+    ['Typing & pages'],
+    { k: 'cps', label: 'Typing speed', min: 4, max: 120, step: 1, fmt: v => v + ' letters/sec' },
+    { k: 'pageLines', label: 'Lines per page', min: 0, max: 10, step: 1, fmt: v => v == 0 ? 'No limit' : v },
+    { k: 'pageChars', label: 'Characters per page', min: 0, max: 300, step: 10, fmt: v => v == 0 ? 'No limit' : v },
+    { k: 'pageDelay', label: 'Pause before next page', min: 0.5, max: 10, step: 0.5, fmt: v => v + 's' },
+    { k: 'hold', label: 'Stay on screen after last page', min: 0, max: 30, step: 1, fmt: v => v == 0 ? 'Until Hide' : v + 's' },
+    { k: 'vol', label: 'Typing sound volume', min: 0, max: 1, step: 0.01, fmt: v => v == 0 ? 'Muted' : pct(v) },
+    { k: 'pitch', label: 'Typing sound pitch', min: 200, max: 1400, step: 10, fmt: v => v + ' Hz' },
+    ['Box'],
+    { k: 'maxw', label: 'Max box width (text area)', min: 200, max: 1700, step: 10, fmt: v => v + 'px' },
+    { k: 'pos', label: 'Position on screen', type: 'select', options: [['bottom-left', 'Bottom left'], ['bottom-center', 'Bottom centre'], ['bottom-right', 'Bottom right'], ['top-left', 'Top left'], ['top-center', 'Top centre'], ['top-right', 'Top right']] },
+    { k: 'boxColor', label: 'Box colour', type: 'color' },
+    { k: 'boxOpacity', label: 'Box see-through', min: 0, max: 1, step: 0.01, fmt: v => pct(v) + ' solid' },
+    { k: 'borderColor', label: 'Border colour', type: 'color' },
+    { k: 'borderOpacity', label: 'Border see-through', min: 0, max: 1, step: 0.01, fmt: v => pct(v) + ' solid' },
+    ['Name & picture'],
+    { k: 'nameStyle', label: 'Name position', type: 'select', options: [['tab', 'Tab above the box'], ['inside', 'Inside the box']] },
+    { k: 'nameColor', label: 'Name colour', type: 'color' },
+    { k: 'portrait', label: 'Show profile picture', type: 'check' },
+    { k: 'portraitSize', label: 'Picture size', min: 48, max: 220, step: 4, fmt: v => v + 'px' },
+    { k: 'pixels', label: 'Picture pixelation', min: 8, max: 64, step: 1, fmt: v => v + '×' + v + ' grid' },
+    { k: 'colors', label: 'Picture colour levels', min: 2, max: 32, step: 1, fmt: v => v },
+  ];
+  let style = { ...STYLE_DEFAULTS };
+  try { Object.assign(style, JSON.parse(localStorage.getItem('style') || '{}')); } catch {}
+  const saveStyle = () => localStorage.setItem('style', JSON.stringify(style));
+
+  function buildStyleUI() {
+    const grid = $('styleGrid'); grid.innerHTML = '';
+    for (const f of FIELDS) {
+      if (Array.isArray(f)) { const h = document.createElement('h3'); h.textContent = f[0]; grid.appendChild(h); continue; }
+      const wrap = document.createElement('label'); wrap.className = 'field' + (f.type === 'check' ? ' check' : '');
+      const lbl = document.createElement('div'); lbl.className = 'lbl';
+      const name = document.createElement('span'); name.textContent = f.label;
+      const val = document.createElement('b');
+      lbl.append(name, val);
+      const set = v => { style[f.k] = v; if (f.fmt) val.textContent = f.fmt(v); saveStyle(); queuePreview(); };
+      let input;
+      if (f.type === 'check') {
+        input = document.createElement('input'); input.type = 'checkbox'; input.checked = !!style[f.k];
+        input.onchange = () => set(input.checked);
+        wrap.append(input, name);
+      } else if (f.type === 'color') {
+        input = document.createElement('input'); input.type = 'color'; input.value = style[f.k];
+        input.oninput = () => set(input.value);
+        wrap.append(lbl, input);
+      } else if (f.type === 'select') {
+        input = document.createElement('select');
+        f.options.forEach(([v, t]) => input.add(new Option(t, v)));
+        input.value = style[f.k]; input.onchange = () => set(input.value);
+        wrap.append(lbl, input);
+      } else if (f.type === 'font') {
+        input = document.createElement('select');
+        FONTS.forEach(n => input.add(new Option(n, n)));
+        input.add(new Option('Other Google Font…', '__other'));
+        const other = document.createElement('input');
+        other.placeholder = 'Exact Google Font name, e.g. "Bytesized"';
+        const isPreset = FONTS.includes(style.font);
+        input.value = isPreset ? style.font : '__other';
+        other.value = isPreset ? '' : style.font;
+        other.style.display = isPreset ? 'none' : '';
+        input.onchange = () => {
+          other.style.display = input.value === '__other' ? '' : 'none';
+          if (input.value !== '__other') set(input.value); else other.focus();
+        };
+        other.onchange = () => { const v = other.value.trim(); if (/^[A-Za-z0-9 ]{1,40}$/.test(v)) set(v); };
+        wrap.append(lbl, input, other);
+      } else {
+        input = document.createElement('input'); input.type = 'range';
+        input.min = f.min; input.max = f.max; input.step = f.step; input.value = style[f.k];
+        input.oninput = () => set(parseFloat(input.value));
+        wrap.append(lbl, input);
+      }
+      if (f.fmt) val.textContent = f.fmt(style[f.k]);
+      grid.appendChild(wrap);
+    }
+  }
+
+  // live preview inside the panel (no relay messages used)
+  let previewTimer;
+  function sendPreview() {
+    $('previewFrame').contentWindow?.postMessage({ type: 'preview', settings: style,
+      msg: { name: 'Otacat', text: SAMPLE, avatar: '' } }, '*');
+  }
+  function queuePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(sendPreview, 200); }
+  function fitPreview() { $('previewFrame').style.transform = `scale(${$('previewWrap').clientWidth / 1280})`; }
+  $('previewFrame').onload = sendPreview;
+  $('replay').onclick = sendPreview;
+  $('resetStyle').onclick = () => { style = { ...STYLE_DEFAULTS }; saveStyle(); buildStyleUI(); sendPreview(); };
+  $('styleToggle').onclick = () => { $('style').classList.toggle('open'); fitPreview(); sendPreview(); };
+  window.addEventListener('resize', fitPreview);
+  buildStyleUI();
 
   // ---------- filter ----------
   function applyFilter(row) {
