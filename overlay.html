@@ -652,12 +652,50 @@
         run(cmd);
       };
     } catch {}
+    // Wi-Fi link: a panel on another device (tablet) asks to connect through the relay,
+    // we answer once, and after that its pins come straight here over the local network.
+    const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+    const peers = new Map();
+    const gathered = (conn, ms = 2500) => new Promise(res => {
+      if (conn.iceGatheringState === 'complete') return res();
+      const t = setTimeout(res, ms);
+      conn.addEventListener('icegatheringstatechange', () => { if (conn.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+    });
+    async function answerOffer(m) {
+      if (!window.RTCPeerConnection || typeof m.from !== 'string' || typeof m.sdp !== 'string' || m.sdp.length > 8000) return;
+      try { peers.get(m.from)?.close(); } catch {}
+      if (peers.size > 8) { const [k, old] = peers.entries().next().value; try { old.close(); } catch {} peers.delete(k); }
+      const conn = new RTCPeerConnection(ICE);
+      peers.set(m.from, conn);
+      conn.ondatachannel = e => {
+        const ch = e.channel;
+        ch.onmessage = ev => {
+          let cmd; try { cmd = JSON.parse(ev.data); } catch { return; }
+          if (cmd.type === 'ping') { try { ch.send('{"type":"pong"}'); } catch {} return; }
+          if (cmd.type !== 'show' && cmd.type !== 'hide') return;
+          try { ch.send(JSON.stringify({ type: 'ack', id: cmd.id })); } catch {}
+          run(cmd);
+        };
+      };
+      conn.onconnectionstatechange = () => {
+        if (['failed', 'closed'].includes(conn.connectionState) && peers.get(m.from) === conn) { peers.delete(m.from); try { conn.close(); } catch {} }
+      };
+      try {
+        await conn.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+        await conn.setLocalDescription(await conn.createAnswer());
+        await gathered(conn);
+        await fetch('https://ntfy.sh/' + topic, { method: 'POST', body: JSON.stringify({ type: 'rtc-answer', to: m.from, sdp: conn.localDescription.sdp }) });
+      } catch {}
+    }
+
     const es = new EventSource('https://ntfy.sh/' + topic + '/sse');
     es.onmessage = e => {
       try {
         const env = JSON.parse(e.data);
         if (env.event && env.event !== 'message') return;
-        run(JSON.parse(env.message));
+        const cmd = JSON.parse(env.message);
+        if (cmd.type === 'rtc-offer') answerOffer(cmd);
+        else run(cmd);
       } catch {}
     };
   }

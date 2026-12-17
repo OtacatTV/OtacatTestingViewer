@@ -228,15 +228,18 @@
   });
   $('setupToggle').onclick = () => $('setup').classList.toggle('open');
 
-  // Send to the overlay. First try directly inside OBS (instant, no limits); if the overlay
-  // doesn't answer within half a second, fall back to the ntfy.sh relay.
+  // How messages reach the overlay, fastest first:
+  //  1. Inside OBS: straight to the overlay (BroadcastChannel). No internet, no limits.
+  //  2. Another device (tablet, laptop): a direct Wi-Fi link to the overlay (WebRTC).
+  //     The relay is only used for the 2-message handshake that sets it up.
+  //  3. Fallback: the ntfy.sh relay, one relay message per pin.
   let bc = null, directOk = false;
   try { bc = new BroadcastChannel('otacat-room-' + topic); } catch {}
   const waiting = new Map();
   if (bc) bc.onmessage = e => {
     const d = e.data || {};
     if (d.type === 'ack' && waiting.has(d.id)) { waiting.get(d.id)(true); waiting.delete(d.id); }
-    if (d.type === 'ack' || d.type === 'pong') { directOk = true; showLink(); }
+    if (d.type === 'ack' || d.type === 'pong') { if (!directOk) { directOk = true; stopRtc(); } updateLink(); }
   };
   function sendDirect(cmd) {
     if (!bc) return Promise.resolve(false);
@@ -246,9 +249,75 @@
       setTimeout(() => { if (waiting.has(cmd.id)) { waiting.delete(cmd.id); resolve(false); } }, 500);
     });
   }
+
+  // ---------- Wi-Fi link (WebRTC data channel) ----------
+  const panelId = 'p-' + Math.random().toString(36).slice(2, 10);
+  const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+  let pc = null, dc = null, rtcRetry = null, nextTry = 0, backoff = 5000, lastPong = 0, autoFails = 0;
+  const dcWaiting = new Map();
+  const rtcOpen = () => dc && dc.readyState === 'open';
+  function gathered(conn, ms = 2500) { // wait until all connection routes are known (fewer relay messages)
+    return new Promise(res => {
+      if (conn.iceGatheringState === 'complete') return res();
+      const t = setTimeout(res, ms);
+      conn.addEventListener('icegatheringstatechange', () => { if (conn.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+    });
+  }
+  function stopRtc() { clearTimeout(rtcRetry); rtcRetry = null; const c = pc, d = dc; pc = dc = null; try { d?.close(); c?.close(); } catch {} }
+  function linkDead() { if (!pc) return; stopRtc(); updateLink(); startRtc(true); }
+  async function relayPost(obj) {
+    const r = await fetch('https://ntfy.sh/' + topic, { method: 'POST', body: JSON.stringify(obj) });
+    if (!r.ok) throw new Error(r.status === 429 ? 'limit' : 'relay error ' + r.status);
+  }
+  // Each attempt costs one relay message, so retries back off: 5s, 10s, 20s ... up to 5 minutes.
+  async function startRtc(auto = false) {
+    if (directOk || rtcOpen() || !window.RTCPeerConnection) return;
+    // after 6 unanswered tries (OBS probably closed), wait for you to pin or wake the device
+    if (auto && autoFails >= 6) return updateLink();
+    const wait = nextTry - Date.now();
+    if (wait > 0) { if (!rtcRetry) rtcRetry = setTimeout(() => { rtcRetry = null; startRtc(auto); }, wait); return; }
+    nextTry = Date.now() + backoff; backoff = Math.min(backoff * 2, 300000);
+    stopRtc();
+    const conn = pc = new RTCPeerConnection(ICE);
+    const chan = dc = conn.createDataChannel('cmd');
+    chan.onopen = () => { backoff = 5000; nextTry = 0; autoFails = 0; lastPong = Date.now(); updateLink(); };
+    chan.onclose = () => { if (dc === chan) linkDead(); };
+    conn.onconnectionstatechange = () => { if (pc === conn && ['failed', 'disconnected', 'closed'].includes(conn.connectionState)) linkDead(); };
+    chan.onmessage = e => {
+      let d; try { d = JSON.parse(e.data); } catch { return; }
+      if (d.type === 'pong') lastPong = Date.now();
+      if (d.type === 'ack' && dcWaiting.has(d.id)) { lastPong = Date.now(); dcWaiting.get(d.id)(true); dcWaiting.delete(d.id); }
+    };
+    try {
+      await conn.setLocalDescription(await conn.createOffer());
+      await gathered(conn);
+      if (pc !== conn) return;
+      await relayPost({ type: 'rtc-offer', from: panelId, sdp: conn.localDescription.sdp });
+      updateLink('Connecting over Wi-Fi…');
+      // no answer (overlay not open, or the relay is out of messages): try again later
+      setTimeout(() => { if (pc === conn && !rtcOpen()) { autoFails++; linkDead(); } }, 10000);
+    } catch (e) { if (pc === conn) { autoFails++; stopRtc(); updateLink(); startRtc(true); } }
+  }
+  // Heartbeat: notice quickly when the overlay was refreshed or OBS closed
+  setInterval(() => {
+    if (!rtcOpen()) return;
+    if (Date.now() - lastPong > 12000) return linkDead();
+    try { dc.send('{"type":"ping"}'); } catch {}
+  }, 4000);
+  function sendRtc(cmd) {
+    if (!rtcOpen()) return Promise.resolve(false);
+    return new Promise(resolve => {
+      dcWaiting.set(cmd.id, resolve);
+      try { dc.send(JSON.stringify(cmd)); } catch { dcWaiting.delete(cmd.id); return resolve(false); }
+      setTimeout(() => { if (dcWaiting.has(cmd.id)) { dcWaiting.delete(cmd.id); resolve(false); linkDead(); } }, 1000);
+    });
+  }
+
   async function publish(cmd) {
     cmd.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     if (await sendDirect(cmd)) return 'direct';
+    if (await sendRtc(cmd)) return 'wifi';
+    if (!directOk) { autoFails = 0; startRtc(); } // try to (re)build the Wi-Fi link for next time
     let r;
     try { r = await fetch('https://ntfy.sh/' + topic, { method: 'POST', body: JSON.stringify(cmd) }); }
     catch { // the relay didn't answer at all: wait 2s and try once more
@@ -261,13 +330,38 @@
     return 'relay';
   }
 
-  // Listen to our own room too, so the status light shows the relay is working
+  // Status light: best link available right now
   let relayUp = false;
-  function relayStatus(ok, text) { relayUp = ok; if (!directOk) { $('ovDot').classList.toggle('on', ok); $('ovStatus').textContent = text; } }
-  function showLink() { $('ovDot').classList.add('on'); $('ovStatus').textContent = 'Overlay linked directly in OBS'; }
+  function updateLink(note) {
+    let ok = relayUp, text = relayUp ? 'Relay connected' : 'Relay reconnecting…';
+    if (note) text = note;
+    if (rtcOpen()) { ok = true; text = 'Linked to overlay over Wi-Fi'; }
+    if (directOk) { ok = true; text = 'Overlay linked directly in OBS'; }
+    $('ovDot').classList.toggle('on', ok); $('ovStatus').textContent = text;
+  }
+  function relayStatus(ok) { relayUp = ok; updateLink(); }
   const relay = new EventSource('https://ntfy.sh/' + topic + '/sse');
-  relay.onopen = () => relayStatus(true, 'Relay connected');
-  relay.onerror = () => relayStatus(false, 'Relay reconnecting…');
+  let firstOpen = true;
+  relay.onopen = () => {
+    relayStatus(true);
+    // Not inside OBS? Once we can hear the relay's reply, set up the Wi-Fi link.
+    if (firstOpen) { firstOpen = false; setTimeout(() => { if (!directOk) startRtc(); }, 1500); }
+  };
+  relay.onerror = () => relayStatus(false);
+  relay.onmessage = e => {
+    try {
+      const env = JSON.parse(e.data);
+      if (env.event && env.event !== 'message') return;
+      const m = JSON.parse(env.message);
+      if (m.type === 'rtc-answer' && m.to === panelId && pc && !pc.currentRemoteDescription) {
+        pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).catch(() => {});
+      }
+    } catch {}
+  };
+  // tablet woke up / tab came back: rebuild the link if it dropped
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !directOk && !rtcOpen()) { nextTry = 0; autoFails = 0; startRtc(); }
+  });
   // ask any overlay in this OBS whether it can hear us directly
   if (bc) { bc.postMessage({ type: 'ping' }); setInterval(() => bc.postMessage({ type: 'ping' }), 15000); }
 
