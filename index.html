@@ -130,6 +130,8 @@
 </div>
 <div id="style">
   <div id="previewWrap"><iframe id="previewFrame" src="overlay.html#preview" title="Preview" allow="autoplay"></iframe></div>
+  <label class="field check" style="margin-top:10px"><input type="checkbox" id="sendLook">
+    <span>This panel sets the look - send these style settings with each message. <span class="hint">Untick on a second device (like a tablet) so it pins messages without changing your look.</span></span></label>
   <div class="grid" id="styleGrid"></div>
   <div class="styleBtns">
     <button id="replay">↻ Replay preview</button>
@@ -310,7 +312,7 @@
     const m = row._msg;
     const avatar = await avatarFor(m.login);
     try {
-      await publish({ type: 'show', settings: style, msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), avatar } });
+      await publish({ type: 'show', settings: sendLook ? style : undefined, msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), avatar } });
       liveEl?.classList.remove('live');
       liveEl = row; row.classList.add('live');
     } catch (e) {
@@ -397,6 +399,10 @@
   let style = { ...STYLE_DEFAULTS };
   try { Object.assign(style, JSON.parse(localStorage.getItem('style') || '{}')); } catch {}
   const saveStyle = () => localStorage.setItem('style', JSON.stringify(style));
+  // Stored per device and never part of a backup: tick it on the PC dock, untick it on a tablet
+  let sendLook = localStorage.getItem('sendLook') !== 'no';
+  $('sendLook').checked = sendLook;
+  $('sendLook').onchange = () => { sendLook = $('sendLook').checked; localStorage.setItem('sendLook', sendLook ? 'yes' : 'no'); };
 
   // ---------- back up / restore ----------
   function exportData() {
