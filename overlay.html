@@ -180,6 +180,7 @@
     font: 'Press Start 2P', size: 16, chunk: 1, lineHeight: 2,
     nameFont: '', nameSize: 13, shadowColor: '#0a0f3a',
     cps: 28, hold: 7, vol: 0.15, pitch: 620,
+    soundMode: 'random', voice: 'blip', voices: ['blip', 'soft', 'chirp', 'babble', 'bell'],
     boxColor: '#2440b8', boxOpacity: 1, borderColor: '#f2f2f2', borderOpacity: 1,
     textColor: '#ffffff', nameColor: '#ffd84a', nameColorMode: 'user', shadow: true,
     nameStyle: 'tab', portrait: true, portraitSize: 100, pixels: 20, colors: 8,
@@ -207,6 +208,9 @@
     n.hold = clamp(n.hold, 0, 600, DEFAULTS.hold);
     n.vol = clamp(n.vol, 0, 1, DEFAULTS.vol);
     n.pitch = clamp(n.pitch, 80, 2000, DEFAULTS.pitch);
+    n.soundMode = ['random', 'chatter', 'fixed'].includes(n.soundMode) ? n.soundMode : 'random';
+    n.voice = VOICE_NAMES.includes(n.voice) ? n.voice : 'blip';
+    n.voices = Array.isArray(n.voices) ? n.voices.filter(v => VOICE_NAMES.includes(v)) : DEFAULTS.voices;
     n.boxOpacity = clamp(n.boxOpacity, 0, 1, 1);
     n.borderOpacity = clamp(n.borderOpacity, 0, 1, 1);
     for (const k of ['boxColor', 'borderColor', 'textColor', 'nameColor', 'shadowColor']) if (!isColor(n[k])) n[k] = DEFAULTS[k];
@@ -353,28 +357,70 @@
     return lines;
   }
 
-  // ---------------- 16-bit style sound (generated, no files needed) ----------------
-  let actx = null;
+  // ---------------- 16-bit style sounds (generated, no files needed) ----------------
+  let actx = null, previewSound = false;
   function audio() {
-    if (S.vol <= 0 || isPreview) return null;
+    if (S.vol <= 0 || (isPreview && !previewSound)) return null;
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') actx.resume();
       return actx;
     } catch { return null; }
   }
-  function tone(freq, start, dur, vol) {
+  function tone(freq, start, dur, vol, type = 'square', slideTo) {
     const a = audio(); if (!a) return;
     const t = a.currentTime + start;
     const o = a.createOscillator(), g = a.createGain();
-    o.type = 'square';
+    o.type = type;
     o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
     o.connect(g); g.connect(a.destination);
     o.start(t); o.stop(t + dur + 0.02);
   }
-  const blip = () => tone(S.pitch * (0.95 + Math.random() * 0.1), 0, 0.045, S.vol);
+  let noiseBuf = null;
+  function noise(start, dur, vol, centre) {
+    const a = audio(); if (!a) return;
+    if (!noiseBuf) {
+      noiseBuf = a.createBuffer(1, a.sampleRate * 0.2, a.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const t = a.currentTime + start;
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    src.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = centre; f.Q.value = 1.2;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    src.connect(f); f.connect(g); g.connect(a.destination);
+    src.start(t, Math.random() * 0.1); src.stop(t + dur + 0.02);
+  }
+
+  // Each voice: (character, base pitch, volume). Base pitch already includes this message's random shift.
+  const wobble = () => 0.95 + Math.random() * 0.1;
+  const VOICES = {
+    blip:   (c, p, v) => tone(p * wobble(), 0, 0.045, v),
+    soft:   (c, p, v) => tone(p * 0.7 * wobble(), 0, 0.06, v * 1.4, 'triangle'),
+    buzzy:  (c, p, v) => tone(p * 0.5 * wobble(), 0, 0.04, v * 0.7, 'sawtooth'),
+    chirp:  (c, p, v) => tone(p * 0.9, 0, 0.05, v * 0.9, 'square', p * 1.5),
+    babble: (c, p, v) => tone(p * (0.75 + ((c.codePointAt(0) * 37) % 50) / 100), 0, 0.055, v), // pitch follows the letter
+    robot:  (c, p, v) => { tone(p * 0.5, 0, 0.05, v * 0.6); tone(p * 0.505, 0, 0.05, v * 0.6); },
+    typewriter: (c, p, v) => noise(0, 0.03, v * 2.2, 2200 + Math.random() * 1200),
+    bell:   (c, p, v) => tone(p * 2 * wobble(), 0, 0.12, v * 1.1, 'sine'),
+  };
+  const VOICE_NAMES = Object.keys(VOICES);
+
+  // Pick this message's voice: random, fixed per chatter, or one voice for everyone
+  let cur = { voice: 'blip', pitch: 620 };
+  const hash = str => { let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return h >>> 0; };
+  function pickVoice(msg) {
+    const pool = S.voices.length ? S.voices : ['blip'];
+    if (S.soundMode === 'fixed') cur = { voice: S.voice, pitch: S.pitch };
+    else if (S.soundMode === 'chatter') {
+      const h = hash((msg.login || msg.name || '').toLowerCase());
+      cur = { voice: pool[h % pool.length], pitch: S.pitch * (0.85 + ((h >>> 8) % 36) / 100) };
+    } else cur = { voice: pool[Math.floor(Math.random() * pool.length)], pitch: S.pitch * (0.85 + Math.random() * 0.35) };
+  }
+  const blip = ch => (VOICES[cur.voice] || VOICES.blip)(ch, cur.pitch, S.vol);
   const openSfx = () => [0, 1, 2, 3].forEach(i => tone(330 * Math.pow(1.26, i), i * 0.045, 0.06, S.vol * 0.8));
   const closeSfx = () => [0, 1, 2].forEach(i => tone(660 / Math.pow(1.26, i), i * 0.045, 0.06, S.vol * 0.6));
 
@@ -443,6 +489,7 @@
 
   async function open(msg) {
     const my = ++token;
+    pickVoice(msg);
     state = 'opening';
     clearTimers();
     applyStyle();
@@ -515,7 +562,7 @@
           textwrap.style.minWidth = Math.max(parseFloat(textwrap.style.minWidth) || 0, fullWidth) + 'px';
         }
         renderLines(textCv, visible, S.textColor, S.size);
-        if (ch && !/\s/.test(ch)) blip();
+        if (ch && !/\s/.test(ch)) blip(ch);
         later(step, /[.!?]/.test(ch) ? speed * 5 : /[,;:]/.test(ch) ? speed * 3 : speed);
       };
       step();
@@ -578,7 +625,7 @@
   if (isPreview) {
     window.addEventListener('message', e => {
       const d = e.data || {};
-      if (d.type === 'preview') { setSettings(d.settings); restart(d.msg); }
+      if (d.type === 'preview') { previewSound = !!d.sound; setSettings(d.settings); restart(d.msg); }
     });
     return;
   }

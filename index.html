@@ -55,6 +55,25 @@
   body.collapsed #mini { display: flex; }
   body.collapsed #top { display: none; }
   #collapse { padding: 6px 9px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; cursor: pointer; }
+  .field.voices { grid-column: 1 / -1; }
+  .msg { position: relative; }
+  .modbtns { position: absolute; right: 8px; top: 6px; display: none; gap: 4px; }
+  body.modding .msg:hover .modbtns { display: flex; }
+  .modbtns button { padding: 3px 8px; font-size: 12px; }
+  .modbtns .danger { background: #5a1f2a; border-color: #8a3040; }
+  #acct.in { border-color: #3c6; }
+  #sendBar { display: none; gap: 6px; padding: 8px; background: var(--panel); border-top: 1px solid var(--line); }
+  body.modding #sendBar { display: flex; }
+  #sendBar input { flex: 1; }
+  #toast { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); background: #262a55; border: 1px solid #3a3f78; color: var(--text); padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
+  #toast.show { opacity: 1; }
+  #setup h4 { margin: 14px 0 4px; font-size: 12px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; }
+  #setup ol { margin: 4px 0 8px; padding-left: 20px; font-size: 12px; color: var(--muted); }
+  #setup ol li { margin: 2px 0; }
+  #setup a { color: #9fb0ff; }
+  .acctRow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
   .styleBtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
 </head>
@@ -75,6 +94,7 @@
   <button id="hide" class="hide" title="Close the speech bubble on stream">Hide bubble</button>
   <button id="styleToggle" title="Change how the bubble looks">🎨 Style</button>
   <button id="setupToggle" title="Links for OBS">⚙ Links</button>
+  <button id="acct" title="Log in to delete, time out and ban from here">🛡 Log in to moderate</button>
 </header>
 <div id="setup">
   <label>OBS Browser Source URL (overlay)</label>
@@ -82,12 +102,34 @@
   <label>Control panel URL (use this for the OBS dock so it shares the same room)</label>
   <div class="row"><input id="panelUrl" readonly><button data-copy="panelUrl">Copy</button></div>
   <p class="hint">The part after # is your secret room code - it is what links this panel to your overlay. Don't show these links on stream.</p>
+  <h4 id="modSetup">Moderating from this panel</h4>
+  <ol>
+    <li>Go to <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> and click <b>Register Your Application</b>.</li>
+    <li>Name it anything (e.g. "Otacat Highlighter"), category <b>Chat Bot</b>, client type <b>Public</b>.</li>
+    <li>For <b>OAuth Redirect URLs</b>, add this exact address:</li>
+  </ol>
+  <div class="row"><input id="redirectUrl" readonly><button data-copy="redirectUrl">Copy</button></div>
+  <ol start="4"><li>Save, open the app with <b>Manage</b>, and paste its <b>Client ID</b> here:</li></ol>
+  <div class="row"><input id="clientId" placeholder="Client ID" autocomplete="off"></div>
+  <div class="acctRow">
+    <button id="loginBtn">Log in with Twitch</button>
+    <span id="acctInfo" class="hint">Not logged in.</span>
+    <button id="logoutBtn" style="display:none">Log out</button>
+    <label class="hint">Timeout length
+      <select id="timeoutLen">
+        <option value="60">1 minute</option><option value="600">10 minutes</option>
+        <option value="3600">1 hour</option><option value="86400">1 day</option>
+      </select>
+    </label>
+  </div>
+  <p class="hint">Log in from the OBS dock itself so the dock gets the tools. Your login stays in this panel only; it is never sent to the overlay or the relay.</p>
 </div>
 <div id="style">
-  <div id="previewWrap"><iframe id="previewFrame" src="overlay.html#preview" title="Preview"></iframe></div>
+  <div id="previewWrap"><iframe id="previewFrame" src="overlay.html#preview" title="Preview" allow="autoplay"></iframe></div>
   <div class="grid" id="styleGrid"></div>
   <div class="styleBtns">
     <button id="replay">↻ Replay preview</button>
+    <button id="replaySound">🔊 Replay with sound</button>
     <button id="sendTest">Show test on stream</button>
     <button id="resetStyle">Reset to defaults</button>
   </div>
@@ -100,6 +142,8 @@
 </div>
 </div>
 <div id="list"><div class="empty" id="empty">Waiting for chat messages…</div></div>
+<form id="sendBar"><input id="chatInput" maxlength="500" placeholder="Send a message to chat…" autocomplete="off"><button>Send</button></form>
+<div id="toast" role="status"></div>
 
 <script>
 (() => {
@@ -127,10 +171,23 @@
     return avatars.get(login);
   }
 
+  // ---------- coming back from the Twitch login page ----------
+  let authNote = '';
+  {
+    const ret = new URLSearchParams(location.hash.slice(1));
+    if (ret.has('access_token') || params.has('error')) {
+      const ok = ret.has('access_token') && ret.get('state') && ret.get('state') === localStorage.getItem('authState');
+      if (ok) { localStorage.setItem('twitchToken', ret.get('access_token')); authNote = 'Logged in to Twitch.'; }
+      else authNote = params.get('error_description') || 'Twitch login was cancelled.';
+      localStorage.removeItem('authState');
+      history.replaceState(null, '', location.pathname); // the room code is restored from storage below
+    }
+  }
+
   // ---------- secret room code shared with the overlay (via ntfy.sh relay) ----------
   const validTopic = t => /^[A-Za-z0-9_-]{16,64}$/.test(t);
   let topic = location.hash.slice(1);
-  if (!validTopic(topic)) setTimeout(() => $('setup').classList.add('open')); // first visit: show the links
+  if (!validTopic(topic) && !authNote) setTimeout(() => $('setup').classList.add('open')); // first visit: show the links
   if (params.has('newcode')) topic = '';
   else if (!validTopic(topic)) topic = localStorage.getItem('topic') || '';
   if (!validTopic(topic)) {
@@ -186,6 +243,16 @@
     const txt = document.createElement('div'); txt.className = 'txt'; txt.textContent = m.text;
     body.append(who, time, txt);
     row.appendChild(body);
+    const tools = document.createElement('div'); tools.className = 'modbtns';
+    const mkBtn = (label, title, kind, cls = '') => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = title; if (cls) b.className = cls;
+      b.onclick = e => { e.stopPropagation(); modAction(kind, m, row, b); };
+      tools.appendChild(b);
+    };
+    mkBtn('Delete', 'Delete this message', 'delete');
+    mkBtn('Timeout', 'Time this chatter out', 'timeout');
+    mkBtn('Ban', 'Ban this chatter (click twice)', 'ban', 'danger');
+    row.appendChild(tools);
     row.addEventListener('click', () => highlight(row));
     applyFilter(row);
 
@@ -221,6 +288,7 @@
     font: 'Press Start 2P', size: 16, chunk: 1, lineHeight: 2,
     nameFont: '', nameSize: 13, shadowColor: '#0a0f3a',
     cps: 28, hold: 7, vol: 0.15, pitch: 620,
+    soundMode: 'random', voice: 'blip', voices: ['blip', 'soft', 'chirp', 'babble', 'bell'],
     boxColor: '#2440b8', boxOpacity: 1, borderColor: '#f4f4f8', borderOpacity: 1,
     textColor: '#ffffff', nameColor: '#ffd84a', nameColorMode: 'user', shadow: true,
     nameStyle: 'tab', portrait: true, portraitSize: 100, pixels: 20, colors: 8,
@@ -235,6 +303,7 @@
     neon:      { label: 'Neon Terminal', font: 'VT323', size: 32, lineHeight: 1.15, nameFont: 'Silkscreen', nameSize: 15, textColor: '#d8fffd', nameColor: '#032024', shadow: true, shadowColor: '#0b6b68', boxOpacity: 0.72 },
     wood:      { label: 'Cozy Wood', font: 'Pixelify Sans', size: 24, lineHeight: 1.45, nameFont: 'Pixelify Sans', nameSize: 20, textColor: '#3d2410', nameColor: '#fff6dc', shadow: false, shadowColor: '#000000', boxOpacity: 1 },
   };
+  const VOICE_LIST = [['blip', 'Blip (classic)'], ['soft', 'Soft'], ['buzzy', 'Buzzy'], ['chirp', 'Chirp'], ['babble', 'Babble (pitch per letter)'], ['robot', 'Robot'], ['typewriter', 'Typewriter'], ['bell', 'Bell']];
   const FONTS = ['Press Start 2P', 'Pixelify Sans', 'Silkscreen', 'VT323', 'DotGothic16', 'Jersey 10', 'Tiny5'];
   const pct = v => Math.round(v * 100) + '%';
   const FIELDS = [
@@ -254,6 +323,10 @@
     { k: 'pageChars', label: 'Characters per page', min: 0, max: 300, step: 10, fmt: v => v == 0 ? 'No limit' : v },
     { k: 'pageDelay', label: 'Pause before next page', min: 0.5, max: 10, step: 0.5, fmt: v => v + 's' },
     { k: 'hold', label: 'Stay on screen after last page', min: 0, max: 30, step: 1, fmt: v => v == 0 ? 'Until Hide' : v + 's' },
+    ['Text sounds'],
+    { k: 'soundMode', label: 'Which sound plays', type: 'select', options: [['random', 'Random voice for each message'], ['chatter', 'Same voice for each chatter'], ['fixed', 'One voice for everyone']] },
+    { k: 'voices', label: 'Voices to pick from (random / per chatter)', type: 'voices' },
+    { k: 'voice', label: 'Voice (when using one voice)', type: 'select', options: VOICE_LIST },
     { k: 'vol', label: 'Typing sound volume', min: 0, max: 1, step: 0.01, fmt: v => v == 0 ? 'Muted' : pct(v) },
     { k: 'pitch', label: 'Typing sound pitch', min: 200, max: 1400, step: 10, fmt: v => v + ' Hz' },
     ['Box'],
@@ -302,6 +375,23 @@
         f.options.forEach(([v, t]) => input.add(new Option(t, v)));
         input.value = style[f.k]; input.onchange = () => set(input.value);
         wrap.append(lbl, input);
+      } else if (f.type === 'voices') {
+        wrap.className = 'field voices';
+        wrap.append(lbl);
+        const box = document.createElement('div'); box.className = 'chips';
+        VOICE_LIST.forEach(([v, t]) => {
+          const l = document.createElement('label'); l.className = 'chip';
+          const c = document.createElement('input'); c.type = 'checkbox'; c.checked = style.voices.includes(v);
+          c.onchange = () => {
+            const next = VOICE_LIST.map(x => x[0]).filter(x => x === v ? c.checked : style.voices.includes(x));
+            if (!next.length) { c.checked = true; return; } // keep at least one
+            set(next);
+          };
+          l.append(c, document.createTextNode(' ' + t.replace(/ \(.*\)/, '')));
+          box.appendChild(l);
+        });
+        wrap.append(box);
+        input = box;
       } else if (f.type === 'boxstyle') {
         input = document.createElement('select');
         Object.entries(BOX_STYLES).forEach(([v, d]) => input.add(new Option(d.label, v)));
@@ -343,14 +433,15 @@
 
   // live preview inside the panel (no relay messages used)
   let previewTimer;
-  function sendPreview() {
-    $('previewFrame').contentWindow?.postMessage({ type: 'preview', settings: style,
+  function sendPreview(sound = false) {
+    $('previewFrame').contentWindow?.postMessage({ type: 'preview', sound, settings: style,
       msg: { name: 'Otacat', color: '#9146ff', text: SAMPLE, avatar: '' } }, '*');
   }
-  function queuePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(sendPreview, 200); }
+  function queuePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(() => sendPreview(false), 200); }
   function fitPreview() { $('previewFrame').style.transform = `scale(${$('previewWrap').clientWidth / 1280})`; }
-  $('previewFrame').onload = sendPreview;
-  $('replay').onclick = sendPreview;
+  $('previewFrame').onload = () => sendPreview(false);
+  $('replay').onclick = () => sendPreview(false);
+  $('replaySound').onclick = () => sendPreview(true);
   $('resetStyle').onclick = () => { style = { ...STYLE_DEFAULTS }; saveStyle(); buildStyleUI(); sendPreview(); };
   $('styleToggle').onclick = () => { $('style').classList.toggle('open'); fitPreview(); sendPreview(); };
   window.addEventListener('resize', fitPreview);
@@ -368,6 +459,125 @@
     $('chatDot2').className = $('chatDot').className; $('chatDot2').title = $('chatStatus').textContent;
     $('ovDot2').className = $('ovDot').className; $('ovDot2').title = $('ovStatus').textContent;
   }).observe(document.querySelector('.status'), { subtree: true, attributes: true, childList: true, characterData: true });
+
+
+  // ---------- Twitch login & moderation ----------
+  const SCOPES = 'moderator:manage:chat_messages moderator:manage:banned_users user:write:chat';
+  const mod = {
+    token: localStorage.getItem('twitchToken') || '',
+    clientId: localStorage.getItem('clientId') || '',
+    timeout: parseInt(localStorage.getItem('timeoutLen') || '600', 10),
+    me: null, broadcasterId: null,
+  };
+  let toastTimer;
+  function toast(text) {
+    $('toast').textContent = text; $('toast').classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3500);
+  }
+  const fmtDur = s => s >= 86400 ? s / 86400 + ' day' : s >= 3600 ? s / 3600 + ' hour' : s / 60 + ' min';
+
+  async function helix(path, opts = {}) {
+    const headers = { 'Client-Id': mod.clientId, 'Authorization': 'Bearer ' + mod.token };
+    if (opts.body) headers['Content-Type'] = 'application/json';
+    const r = await fetch('https://api.twitch.tv/helix/' + path, { ...opts, headers });
+    if (r.status === 401) { logout(false); toast('Your Twitch login expired - log in again from ⚙ Links.'); throw new Error('expired'); }
+    if (!r.ok) { let msg = 'error ' + r.status; try { msg = (await r.json()).message || msg; } catch {} throw new Error(msg); }
+    return r.status === 204 ? null : r.json();
+  }
+
+  function renderAcct() {
+    const inn = !!(mod.me && mod.token);
+    document.body.classList.toggle('modding', inn && !!mod.broadcasterId);
+    $('acct').classList.toggle('in', inn);
+    $('acct').textContent = inn ? '🛡 ' + mod.me.display_name : '🛡 Log in to moderate';
+    $('acctInfo').textContent = inn
+      ? `Logged in as ${mod.me.display_name}` + (mod.broadcasterId ? ` · moderating #${channel}` : ` · can't find #${channel}`)
+      : 'Not logged in.';
+    $('loginBtn').style.display = inn ? 'none' : '';
+    $('logoutBtn').style.display = inn ? '' : 'none';
+  }
+  async function loadBroadcaster() {
+    mod.broadcasterId = null;
+    if (!mod.me) return;
+    try { const r = await helix('users?login=' + encodeURIComponent(channel)); mod.broadcasterId = r.data[0]?.id || null; } catch {}
+  }
+  async function initMod() {
+    $('clientId').value = mod.clientId;
+    $('redirectUrl').value = base;
+    $('timeoutLen').value = String(mod.timeout);
+    if (mod.token && mod.clientId) {
+      try { const r = await helix('users'); mod.me = r.data[0] || null; await loadBroadcaster(); }
+      catch (e) { if (e.message !== 'expired') toast('Twitch: ' + e.message); }
+    }
+    renderAcct();
+    if (authNote) toast(authNote);
+  }
+  function login() {
+    const id = $('clientId').value.trim();
+    if (!/^[a-z0-9]{20,40}$/i.test(id)) {
+      $('setup').classList.add('open'); $('clientId').focus();
+      return toast('Paste your Twitch Client ID first (steps under ⚙ Links).');
+    }
+    mod.clientId = id; localStorage.setItem('clientId', id);
+    const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem('authState', state);
+    location.href = 'https://id.twitch.tv/oauth2/authorize?' + new URLSearchParams({
+      client_id: id, redirect_uri: base, response_type: 'token', scope: SCOPES, state, force_verify: 'true',
+    });
+  }
+  function logout(revoke = true) {
+    if (revoke && mod.token && mod.clientId) {
+      fetch('https://id.twitch.tv/oauth2/revoke', { method: 'POST', body: new URLSearchParams({ client_id: mod.clientId, token: mod.token }) }).catch(() => {});
+    }
+    mod.token = ''; mod.me = null; mod.broadcasterId = null;
+    localStorage.removeItem('twitchToken');
+    renderAcct();
+  }
+
+  async function modAction(kind, m, row, btn) {
+    if (!mod.me || !mod.broadcasterId) return toast('Log in to moderate (⚙ Links).');
+    if (kind === 'ban' && btn.dataset.armed !== '1') { // two clicks to ban
+      btn.dataset.armed = '1'; btn.textContent = 'Sure?';
+      setTimeout(() => { btn.dataset.armed = ''; btn.textContent = 'Ban'; }, 3000);
+      return;
+    }
+    const q = `broadcaster_id=${mod.broadcasterId}&moderator_id=${mod.me.id}`;
+    try {
+      if (kind === 'delete') {
+        await helix(`moderation/chat?${q}&message_id=${encodeURIComponent(m.id)}`, { method: 'DELETE' });
+        row.remove(); toast('Message deleted');
+      } else {
+        if (!m.userId) return toast("Couldn't tell who sent that message.");
+        const data = { user_id: m.userId };
+        if (kind === 'timeout') data.duration = mod.timeout;
+        await helix(`moderation/bans?${q}`, { method: 'POST', body: JSON.stringify({ data }) });
+        toast(kind === 'ban' ? `${m.name} was banned` : `${m.name} timed out for ${fmtDur(mod.timeout)}`);
+      }
+    } catch (e) {
+      if (e.message !== 'expired') toast(`Couldn't ${kind}: ${e.message}`);
+    }
+  }
+
+  $('sendBar').addEventListener('submit', async e => {
+    e.preventDefault();
+    const text = $('chatInput').value.trim();
+    if (!text || !mod.me || !mod.broadcasterId) return;
+    try {
+      const r = await helix('chat/messages', { method: 'POST', body: JSON.stringify({ broadcaster_id: mod.broadcasterId, sender_id: mod.me.id, message: text }) });
+      const res = r?.data?.[0];
+      if (res && !res.is_sent) return toast('Not sent: ' + (res.drop_reason?.message || 'Twitch dropped it'));
+      $('chatInput').value = '';
+    } catch (err) { if (err.message !== 'expired') toast("Couldn't send: " + err.message); }
+  });
+  $('acct').onclick = () => {
+    $('setup').classList.add('open');
+    $('modSetup').scrollIntoView({ block: 'start' });
+  };
+  $('loginBtn').onclick = login;
+  $('logoutBtn').onclick = () => { logout(true); toast('Logged out'); };
+  $('clientId').addEventListener('change', () => { mod.clientId = $('clientId').value.trim(); localStorage.setItem('clientId', mod.clientId); });
+  $('timeoutLen').onchange = () => { mod.timeout = parseInt($('timeoutLen').value, 10); localStorage.setItem('timeoutLen', String(mod.timeout)); };
+  initMod();
 
   // ---------- filter ----------
   function applyFilter(row) {
@@ -416,7 +626,7 @@
         const action = text.match(/^\x01ACTION (.*)\x01$/);
         if (action) text = action[1];
         const login = p.prefix.split('!')[0];
-        addMessage({ id: p.tags.id, login, name: p.tags['display-name'] || login, color: p.tags.color, text });
+        addMessage({ id: p.tags.id, userId: p.tags['user-id'], login, name: p.tags['display-name'] || login, color: p.tags.color, text });
       }
       else if (p.command === 'CLEARMSG') { // a mod deleted a message
         list.querySelector(`.msg[data-id="${CSS.escape(p.tags['target-msg-id'] || '')}"]`)?.remove();
@@ -437,6 +647,7 @@
   $('channel').addEventListener('change', () => {
     channel = $('channel').value.trim().toLowerCase().replace(/^#/, '') || 'otacat';
     localStorage.setItem('channel', channel);
+    loadBroadcaster().then(renderAcct);
     list.innerHTML = '<div class="empty" id="empty">Waiting for chat messages…</div>';
     connect();
   });
