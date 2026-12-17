@@ -74,6 +74,10 @@
   #setup ol li { margin: 2px 0; }
   #setup a { color: #9fb0ff; }
   .acctRow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  #backup { display: none; margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #0f1124; }
+  #backup.open { display: block; }
+  #backup textarea { width: 100%; box-sizing: border-box; background: #0b0c18; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font: 12px Consolas, monospace; }
+  #backup code { color: var(--accent); }
   .styleBtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
 </head>
@@ -132,6 +136,20 @@
     <button id="replaySound">🔊 Replay with sound</button>
     <button id="sendTest">Show test on stream</button>
     <button id="resetStyle">Reset to defaults</button>
+    <button id="backupToggle">💾 Back up / restore</button>
+  </div>
+  <div id="backup">
+    <p class="hint">Your settings live in this panel's browser storage, which can get wiped (clearing OBS data, reinstalling, a new PC).
+      Keep a copy on your own PC: <b>Download</b> saves a <code>style.json</code> file, or <b>Copy text</b> and paste it into a note.
+      Backups stay on your computer - nothing is uploaded anywhere.</p>
+    <textarea id="backupText" rows="5" spellcheck="false" placeholder="Paste a backup here, then click Restore"></textarea>
+    <div class="styleBtns">
+      <button id="bkDownload">⬇ Download style.json</button>
+      <button id="bkCopy">Copy text</button>
+      <button id="bkLoadFile">Load from file…</button>
+      <button id="bkRestore">Restore pasted text</button>
+      <input type="file" id="bkFile" accept=".json,application/json" hidden>
+    </div>
   </div>
   <p class="hint">Changes save automatically and go to the overlay with the next message you highlight.</p>
 </div>
@@ -351,6 +369,27 @@
   try { Object.assign(style, JSON.parse(localStorage.getItem('style') || '{}')); } catch {}
   const saveStyle = () => localStorage.setItem('style', JSON.stringify(style));
 
+  // ---------- back up / restore ----------
+  function exportData() {
+    return JSON.stringify({
+      app: 'otacat-chat-highlighter', version: 1, savedAt: new Date().toISOString(),
+      style, channel, timeoutLen: localStorage.getItem('timeoutLen') || '600',
+      collapsed: !!localStorage.getItem('collapsed'),
+    }, null, 2);
+  }
+  function applyBackup(obj, quiet = false) {
+    if (!obj || typeof obj !== 'object') throw new Error('not a backup');
+    const st = obj.style && typeof obj.style === 'object' ? obj.style : obj; // also accept a bare style object
+    if (!('boxStyle' in st) && !('font' in st)) throw new Error("that doesn't look like a settings backup");
+    style = { ...STYLE_DEFAULTS, ...st };
+    saveStyle();
+    if (typeof obj.timeoutLen === 'string' || typeof obj.timeoutLen === 'number') localStorage.setItem('timeoutLen', String(obj.timeoutLen));
+    if (!quiet && typeof obj.channel === 'string' && /^[a-z0-9_]{1,25}$/.test(obj.channel) && obj.channel !== channel) {
+      $('channel').value = obj.channel; $('channel').dispatchEvent(new Event('change'));
+    }
+    buildStyleUI(); sendPreview();
+  }
+
   function buildStyleUI() {
     const grid = $('styleGrid'); grid.innerHTML = '';
     for (const f of FIELDS) {
@@ -442,7 +481,34 @@
   $('previewFrame').onload = () => sendPreview(false);
   $('replay').onclick = () => sendPreview(false);
   $('replaySound').onclick = () => sendPreview(true);
-  $('resetStyle').onclick = () => { style = { ...STYLE_DEFAULTS }; saveStyle(); buildStyleUI(); sendPreview(); };
+  $('resetStyle').onclick = () => {
+    style = { ...STYLE_DEFAULTS }; saveStyle(); buildStyleUI(); sendPreview();
+    toast('Reset to defaults');
+  };
+  $('backupToggle').onclick = () => { $('backup').classList.toggle('open'); $('backupText').value = exportData(); };
+  $('bkCopy').onclick = () => {
+    $('backupText').value = exportData(); $('backupText').select();
+    (navigator.clipboard ? navigator.clipboard.writeText($('backupText').value) : Promise.reject())
+      .catch(() => document.execCommand('copy')).finally(() => toast('Settings copied - paste them somewhere safe'));
+  };
+  $('bkDownload').onclick = () => {
+    const blob = new Blob([exportData()], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'style.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast("Saved style.json (if nothing downloads in the OBS dock, use Copy text instead)");
+  };
+  $('bkRestore').onclick = () => {
+    try { applyBackup(JSON.parse($('backupText').value)); toast('Settings restored'); }
+    catch (e) { toast("Couldn't restore: " + (e.message.includes('JSON') ? 'the text is incomplete or damaged' : e.message)); }
+  };
+  $('bkLoadFile').onclick = () => $('bkFile').click();
+  $('bkFile').onchange = async () => {
+    const f = $('bkFile').files[0]; if (!f) return;
+    try { const txt = await f.text(); $('backupText').value = txt; applyBackup(JSON.parse(txt)); toast('Settings restored from ' + f.name); }
+    catch (e) { toast("Couldn't load that file: " + e.message); }
+    $('bkFile').value = '';
+  };
   $('styleToggle').onclick = () => { $('style').classList.toggle('open'); fitPreview(); sendPreview(); };
   window.addEventListener('resize', fitPreview);
   buildStyleUI();
