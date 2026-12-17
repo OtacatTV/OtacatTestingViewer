@@ -682,6 +682,13 @@
         run(cmd);
       };
     } catch {}
+    // From a tablet through OBS's WebSocket: OBS turns it into this window event
+    window.addEventListener('otacat-cmd', e => {
+      let cmd = e.detail;
+      if (typeof cmd === 'string') { try { cmd = JSON.parse(cmd); } catch { return; } }
+      if (cmd && cmd.room === topic) run(cmd);
+    });
+
     // Wi-Fi link: a panel on another device (tablet) asks to connect, we answer once,
     // and after that its pins come straight here over the local network.
     // The connection request arrives through the free PeerJS matchmaking server

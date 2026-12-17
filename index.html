@@ -106,6 +106,22 @@
   <label>Control panel URL (use this for the OBS dock so it shares the same room)</label>
   <div class="row"><input id="panelUrl" readonly><button data-copy="panelUrl">Copy</button></div>
   <p class="hint">The part after # is your secret room code - it is what links this panel to your overlay. Don't show these links on stream.</p>
+  <h4 id="obsSetup">Pinning from a tablet or another device (through OBS)</h4>
+  <ol>
+    <li>In OBS: <b>Tools → WebSocket Server Settings</b>, tick <b>Enable WebSocket server</b>, and set a password.</li>
+    <li>Click <b>Show Connect Info</b> there and copy the <b>Server IP</b>, <b>Port</b> and <b>Password</b> into the boxes below.</li>
+    <li>Do this on the tablet's panel - the OBS dock doesn't need it.</li>
+  </ol>
+  <div class="row">
+    <input id="obsHost" placeholder="Server IP (e.g. 192.168.1.20)" autocomplete="off" inputmode="decimal">
+    <input id="obsPort" placeholder="Port" value="4455" style="max-width:80px" inputmode="numeric">
+    <input id="obsPass" type="password" placeholder="Password" autocomplete="off">
+  </div>
+  <div class="acctRow">
+    <button id="obsConnect">Connect to OBS</button>
+    <button id="obsForget" style="display:none">Disconnect</button>
+    <span id="obsInfo" class="hint">Not connected.</span>
+  </div>
   <h4 id="modSetup">Moderating from this panel</h4>
   <ol>
     <li>Go to <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> and click <b>Register Your Application</b>.</li>
@@ -306,7 +322,7 @@
   }
   // Each attempt costs one relay message, so retries back off: 5s, 10s, 20s ... up to 5 minutes.
   async function startRtc(auto = false) {
-    if (directOk || rtcOpen() || !window.RTCPeerConnection) return;
+    if (directOk || obsWanted || rtcOpen() || !window.RTCPeerConnection) return;
     // after 6 unanswered tries (OBS probably closed), wait for you to pin or wake the device
     if (auto && autoFails >= 6) return updateLink();
     const wait = nextTry - Date.now();
@@ -395,11 +411,114 @@
     });
   }
 
+
+  // ---------- OBS WebSocket (for a tablet or another device on your Wi-Fi) ----------
+  // The panel connects to OBS's own WebSocket server, and OBS hands each pin to the overlay
+  // (obs-browser "emit_event" -> a window event in every browser source).
+  const obsCfg = (() => { try { return JSON.parse(localStorage.getItem('obsws') || 'null'); } catch { return null; } })();
+  var obsWs = null, obsReadyFlag = false, obsRetry = null, obsTries = 0, obsWanted = false, obsReqs = new Map(), obsMsg = 'Not connected.';
+  const obsReady = () => obsReadyFlag && obsWs && obsWs.readyState === 1;
+  function setObsInfo(text) { obsMsg = text; $('obsInfo').textContent = text; updateLink(); }
+  async function sha256b64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let hash;
+    if (window.crypto?.subtle) hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    else hash = sha256Fallback(bytes);
+    let bin = ''; hash.forEach(b => bin += String.fromCharCode(b)); return btoa(bin);
+  }
+  function sha256Fallback(bytes) { // only used if the page isn't on https
+    const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const l = bytes.length, withPad = ((l + 9 + 63) >> 6) << 6, m = new Uint8Array(withPad);
+    m.set(bytes); m[l] = 0x80; const dv = new DataView(m.buffer); dv.setUint32(withPad - 4, l * 8); dv.setUint32(withPad - 8, Math.floor(l / 0x20000000));
+    const w = new Uint32Array(64), r = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let o = 0; o < withPad; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+      for (let i = 16; i < 64; i++) { const s0 = r(w[i-15],7) ^ r(w[i-15],18) ^ (w[i-15] >>> 3), s1 = r(w[i-2],17) ^ r(w[i-2],19) ^ (w[i-2] >>> 10); w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0; }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (r(e,6) ^ r(e,11) ^ r(e,25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+        const t2 = ((r(a,2) ^ r(a,13) ^ r(a,22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) | 0);
+    }
+    const out = new Uint8Array(32); const odv = new DataView(out.buffer); H.forEach((v, i) => odv.setUint32(i * 4, v >>> 0)); return out;
+  }
+  function obsConnect(cfg) {
+    clearTimeout(obsRetry); obsWanted = true; obsReadyFlag = false;
+    try { obsWs?.close(); } catch {}
+    let ws;
+    try { ws = obsWs = new WebSocket(`ws://${cfg.host}:${cfg.port}`); }
+    catch (e) {
+      obsWanted = false;
+      return setObsInfo("This browser won't let a secure (https) page connect to OBS. Try a different browser on this device, or ask me for the local version.");
+    }
+    setObsInfo(`Connecting to OBS at ${cfg.host}:${cfg.port}…`);
+    let gotHello = false;
+    ws.onmessage = async e => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.op === 0) { // Hello
+        gotHello = true;
+        const d = { rpcVersion: 1, eventSubscriptions: 0 };
+        if (m.d.authentication) {
+          const secret = await sha256b64(cfg.pass + m.d.authentication.salt);
+          d.authentication = await sha256b64(secret + m.d.authentication.challenge);
+        }
+        ws.send(JSON.stringify({ op: 1, d }));
+      } else if (m.op === 2) { // Identified
+        obsReadyFlag = true; obsTries = 0; stopRtc();
+        setObsInfo(`Connected to OBS at ${cfg.host}:${cfg.port}`);
+      } else if (m.op === 7 && obsReqs.has(m.d.requestId)) {
+        obsReqs.get(m.d.requestId)(!!m.d.requestStatus?.result, m.d.requestStatus);
+        obsReqs.delete(m.d.requestId);
+      }
+    };
+    ws.onclose = e => {
+      if (obsWs !== ws) return;
+      const was = obsReadyFlag; obsReadyFlag = false;
+      if (e.code === 4009) { obsWanted = false; return setObsInfo('OBS said the password is wrong - check it in Tools → WebSocket Server Settings.'); }
+      if (!gotHello && !was) setObsInfo(`Couldn't reach OBS at ${cfg.host}:${cfg.port}. Check the IP and port, that the WebSocket server is enabled, and that Windows Firewall allows OBS on private networks.`);
+      else setObsInfo('Lost connection to OBS - reconnecting…');
+      if (obsWanted) obsRetry = setTimeout(() => obsConnect(cfg), Math.min(30000, 3000 * Math.pow(2, obsTries++)));
+    };
+    ws.onerror = () => {};
+  }
+  function sendObs(cmd) {
+    if (!obsReady()) return Promise.resolve(false);
+    return new Promise(resolve => {
+      const requestId = 'r' + cmd.id;
+      obsReqs.set(requestId, ok => resolve(ok));
+      obsWs.send(JSON.stringify({ op: 6, d: { requestType: 'CallVendorRequest', requestId, requestData: {
+        vendorName: 'obs-browser', requestType: 'emit_event',
+        requestData: { event_name: 'otacat-cmd', event_data: { ...cmd, room: topic } },
+      } } }));
+      setTimeout(() => { if (obsReqs.has(requestId)) { obsReqs.delete(requestId); resolve(false); } }, 2000);
+    });
+  }
+  $('obsConnect').onclick = () => {
+    const cfg = { host: $('obsHost').value.trim(), port: parseInt($('obsPort').value, 10) || 4455, pass: $('obsPass').value };
+    if (!/^[A-Za-z0-9.\-:\[\]]{3,100}$/.test(cfg.host)) return setObsInfo("Type the Server IP from OBS's Show Connect Info (like 192.168.1.20).");
+    localStorage.setItem('obsws', JSON.stringify(cfg));
+    $('obsForget').style.display = '';
+    obsConnect(cfg);
+  };
+  $('obsForget').onclick = () => {
+    obsWanted = false; clearTimeout(obsRetry); try { obsWs?.close(); } catch {} obsWs = null; obsReadyFlag = false;
+    localStorage.removeItem('obsws'); $('obsForget').style.display = 'none'; setObsInfo('Not connected.');
+  };
+  if (obsCfg) {
+    $('obsHost').value = obsCfg.host; $('obsPort').value = obsCfg.port; $('obsPass').value = obsCfg.pass || '';
+    $('obsForget').style.display = '';
+    setTimeout(() => obsConnect(obsCfg), 0);
+  }
+
   async function publish(cmd) {
     cmd.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     if (await sendDirect(cmd)) return 'direct';
+    if (await sendObs(cmd)) return 'obs';
     if (await sendRtc(cmd)) return 'wifi';
-    if (!directOk) { autoFails = 0; startRtc(); } // try to (re)build the Wi-Fi link for next time
+    if (!directOk && !obsWanted) { autoFails = 0; startRtc(); } // try to (re)build the Wi-Fi link for next time
     let r;
     try { r = await fetch('https://ntfy.sh/' + topic, { method: 'POST', body: JSON.stringify(cmd) }); }
     catch { // the relay didn't answer at all: wait 2s and try once more
@@ -421,6 +540,7 @@
     if (pc && !rtcOpen() && rtcStep) text = rtcStep;
     if (note) text = note;
     if (rtcOpen()) { ok = true; text = linkKind === 'Wi-Fi' ? 'Linked to overlay over Wi-Fi' : 'Linked to overlay (via PeerJS relay server)'; }
+    if (obsWanted) { ok = obsReady(); text = obsReady() ? 'Connected through OBS WebSocket' : obsMsg; }
     if (directOk) { ok = true; text = 'Overlay linked directly in OBS'; }
     $('ovDot').classList.toggle('on', ok); $('ovStatus').textContent = text;
   }
