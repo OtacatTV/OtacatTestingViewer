@@ -63,6 +63,25 @@
   body.modding .msg:hover .modbtns { display: flex; }
   .modbtns button { padding: 3px 8px; font-size: 12px; }
   .modbtns .danger { background: #5a1f2a; border-color: #8a3040; }
+  /* ---- touch gestures: tap = pin, swipe left = delete, swipe right = timeout, hold = ban ---- */
+  .msg { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .msg.swiping { transition: none; }
+  .msg.settle { transition: transform .18s ease-out, background-color .18s; }
+  #list { overflow-x: hidden; }
+  /* the panel that appears in the gap a swiped row leaves behind (sized from JS) */
+  .msg .swipeTag { display: none; position: absolute; top: 0; bottom: 0; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
+    border-radius: 8px; font-weight: 700; font-size: 14px; pointer-events: none; opacity: .65; }
+  .msg.swipe-del .swipeTag, .msg.swipe-to .swipeTag { display: flex; }
+  .msg.swipe-del .swipeTag { background: #8a2236; color: #fff; }
+  .msg.swipe-to .swipeTag { background: #9a5a0e; color: #fff; }
+  .msg.swipe-ready .swipeTag { opacity: 1; }
+  .msg.holding { background: #2b1a2e; }
+  .banAsk { display: none; position: absolute; inset: 0; z-index: 2; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 10px;
+    background: linear-gradient(90deg, rgba(14,15,26,.55), rgba(40,8,16,.95) 45%); border-radius: 8px; }
+  .msg.banask .banAsk { display: flex; }
+  .banAsk button { padding: 10px 16px; font-size: 15px; }
+  .banAsk .ban { background: #b3263c; border-color: #e0405a; font-weight: 700; }
+  @media (hover: none) { .modbtns { display: none !important; } } /* touch screens use the gestures instead */
   #acct.in { border-color: #3c6; }
   #sendBar { display: none; gap: 6px; padding: 8px; background: var(--panel); border-top: 1px solid var(--line); }
   body.modding #sendBar { display: flex; }
@@ -675,7 +694,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     mkBtn('Timeout', 'Time this chatter out', 'timeout');
     mkBtn('Ban', 'Ban this chatter (click twice)', 'ban', 'danger');
     row.appendChild(tools);
-    row.addEventListener('click', () => highlight(row));
+    row.addEventListener('click', () => { if (row._suppressClick) { row._suppressClick = false; return; } highlight(row); });
+    addGestures(row, m);
     applyFilter(row);
 
     const atTop = list.scrollTop < 40;
@@ -1068,9 +1088,85 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     renderAcct();
   }
 
-  async function modAction(kind, m, row, btn) {
+  // ---------- touch gestures on a chat message ----------
+  // tap = pin (the normal click), swipe left = delete, swipe right = timeout, hold = ask to ban.
+  // Only for fingers: mouse and pen keep the click + hover buttons.
+  const SWIPE_MIN = 12, HOLD_MS = 550;
+  const swipeNeeded = row => Math.min(140, Math.max(80, row.offsetWidth * 0.28));
+  function closeBanAsk(row) { row.classList.remove('banask'); clearTimeout(row._banT); }
+  function addGestures(row, m) {
+    const tag = document.createElement('div'); tag.className = 'swipeTag';
+    const ask = document.createElement('div'); ask.className = 'banAsk';
+    const banBtn = document.createElement('button'); banBtn.type = 'button'; banBtn.className = 'ban'; banBtn.textContent = '⛔ Ban ' + m.name;
+    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'Cancel';
+    ask.append(cancel, banBtn);
+    row.append(tag, ask);
+    ask.addEventListener('click', e => e.stopPropagation()); // taps on the ban bar never pin
+    cancel.onclick = () => closeBanAsk(row);
+    banBtn.onclick = () => { closeBanAsk(row); modAction('ban', m, row, banBtn, true); };
+    row.addEventListener('contextmenu', e => { if (row._touch) e.preventDefault(); }); // no long-press menu
+
+    let g = null;
+    const reset = (animate = true) => {
+      row.classList.remove('swiping', 'swipe-del', 'swipe-to', 'swipe-ready', 'holding');
+      if (animate) { row.classList.add('settle'); setTimeout(() => row.classList.remove('settle'), 200); }
+      row.style.transform = '';
+    };
+    row.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch' || row.classList.contains('banask')) return;
+      row._touch = true;
+      g = { id: e.pointerId, x: e.clientX, y: e.clientY, mode: 'tap', dx: 0 };
+      row.classList.add('holding');
+      g.hold = setTimeout(() => { // held still long enough: offer the ban
+        if (!g || g.mode !== 'tap') return;
+        g.mode = 'held'; row._suppressClick = true; reset(false);
+        if (navigator.vibrate) try { navigator.vibrate(30); } catch {}
+        document.querySelectorAll('.msg.banask').forEach(r => r !== row && closeBanAsk(r));
+        row.classList.add('banask');
+        row._banT = setTimeout(() => closeBanAsk(row), 6000); // changed your mind: it goes away by itself
+      }, HOLD_MS);
+    });
+    row.addEventListener('pointermove', e => {
+      if (!g || e.pointerId !== g.id || g.mode === 'held' || g.mode === 'scroll') return;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y;
+      if (g.mode === 'tap') {
+        if (Math.abs(dx) < SWIPE_MIN && Math.abs(dy) < SWIPE_MIN) return;
+        clearTimeout(g.hold); row.classList.remove('holding');
+        if (Math.abs(dy) > Math.abs(dx)) { g.mode = 'scroll'; return; } // scrolling the list, not swiping
+        g.mode = 'swipe'; row.classList.add('swiping');
+        try { row.setPointerCapture(g.id); } catch {}
+      }
+      g.dx = dx;
+      row.style.transform = `translateX(${dx}px)`;
+      row.classList.toggle('swipe-del', dx < 0); row.classList.toggle('swipe-to', dx > 0);
+      tag.textContent = dx < 0 ? '🗑 Delete' : '⏱ Timeout ' + fmtDur(mod.timeout);
+      const w = Math.abs(dx) - 4; // fill the uncovered gap beside the moved row
+      tag.style.width = Math.max(0, w) + 'px';
+      tag.style.left = dx > 0 ? -(w + 4) + 'px' : ''; tag.style.right = dx < 0 ? -(w + 4) + 'px' : '';
+      row.classList.toggle('swipe-ready', Math.abs(dx) >= swipeNeeded(row));
+    });
+    const end = e => {
+      if (!g || e.pointerId !== g.id) return;
+      clearTimeout(g.hold);
+      const st = g; g = null;
+      if (st.mode === 'swipe') {
+        row._suppressClick = true;
+        const go = Math.abs(st.dx) >= swipeNeeded(row);
+        reset();
+        if (go) modAction(st.dx < 0 ? 'delete' : 'timeout', m, row, null);
+        setTimeout(() => { row._suppressClick = false; }, 400);
+      } else if (st.mode !== 'held') {
+        reset(false);
+        if (st.mode === 'scroll') { row._suppressClick = true; setTimeout(() => { row._suppressClick = false; }, 400); } // scrolling the list never pins
+      }
+    };
+    row.addEventListener('pointerup', end);
+    row.addEventListener('pointercancel', e => { if (g && e.pointerId === g.id) { clearTimeout(g.hold); g = null; reset(); } });
+  }
+
+  async function modAction(kind, m, row, btn, confirmed = false) {
     if (!mod.me || !mod.broadcasterId) return toast('Log in to moderate (⚙ Setup).');
-    if (kind === 'ban' && btn.dataset.armed !== '1') { // two clicks to ban
+    if (kind === 'ban' && !confirmed && btn.dataset.armed !== '1') { // two clicks to ban
       btn.dataset.armed = '1'; btn.textContent = 'Sure?';
       setTimeout(() => { btn.dataset.armed = ''; btn.textContent = 'Ban'; }, 3000);
       return;
