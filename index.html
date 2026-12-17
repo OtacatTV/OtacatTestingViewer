@@ -226,16 +226,42 @@
   });
   $('setupToggle').onclick = () => $('setup').classList.toggle('open');
 
+  // Send to the overlay. First try directly inside OBS (instant, no limits); if the overlay
+  // doesn't answer within half a second, fall back to the ntfy.sh relay.
+  let bc = null, directOk = false;
+  try { bc = new BroadcastChannel('otacat-room-' + topic); } catch {}
+  const waiting = new Map();
+  if (bc) bc.onmessage = e => {
+    const d = e.data || {};
+    if (d.type === 'ack' && waiting.has(d.id)) { waiting.get(d.id)(true); waiting.delete(d.id); }
+    if (d.type === 'ack' || d.type === 'pong') { directOk = true; showLink(); }
+  };
+  function sendDirect(cmd) {
+    if (!bc) return Promise.resolve(false);
+    return new Promise(resolve => {
+      waiting.set(cmd.id, resolve);
+      bc.postMessage(cmd);
+      setTimeout(() => { if (waiting.has(cmd.id)) { waiting.delete(cmd.id); resolve(false); } }, 500);
+    });
+  }
   async function publish(cmd) {
+    cmd.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    if (await sendDirect(cmd)) return 'direct';
     const r = await fetch('https://ntfy.sh/' + topic, { method: 'POST', body: JSON.stringify(cmd) });
-    if (!r.ok) throw new Error('relay ' + r.status);
+    if (r.status === 429) throw new Error('limit');
+    if (!r.ok) throw new Error('relay error ' + r.status);
+    return 'relay';
   }
 
   // Listen to our own room too, so the status light shows the relay is working
-  function relayStatus(ok, text) { $('ovDot').classList.toggle('on', ok); $('ovStatus').textContent = text; }
+  let relayUp = false;
+  function relayStatus(ok, text) { relayUp = ok; if (!directOk) { $('ovDot').classList.toggle('on', ok); $('ovStatus').textContent = text; } }
+  function showLink() { $('ovDot').classList.add('on'); $('ovStatus').textContent = 'Overlay linked directly in OBS'; }
   const relay = new EventSource('https://ntfy.sh/' + topic + '/sse');
   relay.onopen = () => relayStatus(true, 'Relay connected');
   relay.onerror = () => relayStatus(false, 'Relay reconnecting…');
+  // ask any overlay in this OBS whether it can hear us directly
+  if (bc) { bc.postMessage({ type: 'ping' }); setInterval(() => bc.postMessage({ type: 'ping' }), 15000); }
 
   // ---------- message list ----------
   const list = $('list');
@@ -288,11 +314,14 @@
       liveEl?.classList.remove('live');
       liveEl = row; row.classList.add('live');
     } catch (e) {
-      relayStatus(false, 'Could not send - relay busy, try again in a few seconds');
+      toast(e.message === 'limit'
+        ? 'Relay limit reached (ntfy.sh allows about 250 messages a day). Wait a bit - or keep the overlay open in OBS so the dock can send to it directly.'
+        : "Couldn't reach the overlay (" + e.message + '). Check the overlay is open in OBS and try again.');
     }
+
   }
 
-  $('hide').onclick = () => { publish({ type: 'hide' }).catch(() => {}); liveEl?.classList.remove('live'); liveEl = null; };
+  $('hide').onclick = () => { publish({ type: 'hide' }).catch(e => toast(e.message === 'limit' ? 'Relay limit reached - try again shortly' : "Couldn't reach the overlay")); liveEl?.classList.remove('live'); liveEl = null; };
   const SAMPLE = 'Testing, testing! This bubble grows as each letter types out, just like a classic 16-bit RPG. Long messages split into pages, and the next page types out after a short pause. Neat, right?';
   $('test').onclick = $('sendTest').onclick = () => {
     const row = document.createElement('div');

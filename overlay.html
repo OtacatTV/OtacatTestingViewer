@@ -630,17 +630,34 @@
     return;
   }
 
-  // Relay (ntfy.sh). Your secret room code is everything after the # in this page's URL.
+  // Your secret room code is everything after the # in this page's URL.
+  // Commands arrive two ways: straight from the dock inside OBS (no internet needed),
+  // or through the ntfy.sh relay as a fallback. Each command has an id so it never runs twice.
   const topic = location.hash.slice(1);
+  const seen = new Set();
+  function run(cmd) {
+    if (!cmd || typeof cmd !== 'object') return;
+    if (cmd.id) { if (seen.has(cmd.id)) return; seen.add(cmd.id); if (seen.size > 200) seen.delete(seen.values().next().value); }
+    if (cmd.type === 'show') { setSettings(cmd.settings); show(cmd.msg); }
+    else if (cmd.type === 'hide') hide();
+  }
   if (/^[A-Za-z0-9_-]{16,64}$/.test(topic)) {
+    try {
+      const bc = new BroadcastChannel('otacat-room-' + topic);
+      bc.onmessage = e => {
+        const cmd = e.data || {};
+        if (cmd.type === 'ping') return bc.postMessage({ type: 'pong' });
+        if (cmd.type !== 'show' && cmd.type !== 'hide') return;
+        bc.postMessage({ type: 'ack', id: cmd.id }); // tell the dock it arrived, so it skips the relay
+        run(cmd);
+      };
+    } catch {}
     const es = new EventSource('https://ntfy.sh/' + topic + '/sse');
     es.onmessage = e => {
       try {
         const env = JSON.parse(e.data);
         if (env.event && env.event !== 'message') return;
-        const cmd = JSON.parse(env.message);
-        if (cmd.type === 'show') { setSettings(cmd.settings); show(cmd.msg); }
-        else if (cmd.type === 'hide') hide();
+        run(JSON.parse(env.message));
       } catch {}
     };
   }
