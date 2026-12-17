@@ -69,6 +69,9 @@
   #sendBar input { flex: 1; }
   #toast { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); background: #262a55; border: 1px solid #3a3f78; color: var(--text); padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
   #toast.show { opacity: 1; }
+  #codeBox { margin-top: 10px; padding: 12px; border: 1px solid var(--accent); border-radius: 8px; background: #1a1c3a; font-size: 13px; }
+  #codeBox .code { display: block; margin: 6px 0; font: 700 26px/1.2 Consolas, monospace; letter-spacing: 4px; color: var(--accent); }
+  #setup code { color: var(--accent); }
   #setup h4 { margin: 14px 0 4px; font-size: 12px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; }
   #setup ol { margin: 4px 0 8px; padding-left: 20px; font-size: 12px; color: var(--muted); }
   #setup ol li { margin: 2px 0; }
@@ -103,41 +106,64 @@
   <button id="test" title="Send a test message to the overlay">Test</button>
   <button id="hide" class="hide" title="Close the speech bubble on stream">Hide bubble</button>
   <button id="styleToggle" title="Change how the bubble looks">🎨 Style</button>
-  <button id="setupToggle" title="Links for OBS">⚙ Links</button>
+  <button id="setupToggle" title="Connect to OBS, overlay and moderation setup">⚙ Setup</button>
   <button id="acct" title="Log in to delete, time out and ban from here">🛡 Log in to moderate</button>
 </header>
 <div id="setup">
-  <label>OBS Browser Source URL (overlay)</label>
-  <div class="row"><input id="overlayUrl" readonly><button data-copy="overlayUrl">Copy</button></div>
-  <label>Control panel URL (use this for the OBS dock so it shares the same room)</label>
-  <div class="row"><input id="panelUrl" readonly><button data-copy="panelUrl">Copy</button></div>
-  <p class="hint">The part after # is your secret room code - it is what links this panel to your overlay. Don't show these links on stream.</p>
-  <h4 id="obsSetup">Pinning from a tablet or another device (through OBS)</h4>
+  <div id="tabletOnly" style="display:none">
+    <h4>Pair this tablet with your OBS dock</h4>
+    <ol>
+      <li>On the PC, in the OBS dock: <b>⚙ Setup → Using a tablet → Show QR</b>, and scan it with this tablet's camera.</li>
+      <li>Or type the dock's pairing code here:</li>
+    </ol>
+    <div class="row">
+      <input id="pairInput" placeholder="Pairing code, e.g. ABCD-2345" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button id="pairSave">Pair</button>
+    </div>
+    <p id="pairInfo" class="hint">Not paired yet.</p>
+    <p class="hint">Keep OBS open with the Chat Highlighter dock: the tablet sends each pin to the dock, and the dock puts it on stream.</p>
+  </div>
+  <div id="dockOnly">
+  <h4>1 · Connect to OBS</h4>
   <ol>
-    <li>In OBS: <b>Tools → WebSocket Server Settings</b>, tick <b>Enable WebSocket server</b>, and set a password.</li>
-    <li>Click <b>Show Connect Info</b> there and copy the <b>Server IP</b>, <b>Port</b> and <b>Password</b> into the boxes below.</li>
-    <li><b>Easiest:</b> type them here in the OBS dock and press <b>Show QR for tablet</b>, then scan it with the tablet's camera.
-      Or type them on the tablet's panel and press <b>Connect to OBS</b>.</li>
+    <li>In OBS: <b>Tools → WebSocket Server Settings</b>, tick <b>Enable WebSocket server</b> and <b>Enable Authentication</b>, then click <b>Apply</b>.</li>
+    <li>Click <b>Show Connect Info</b> and copy the <b>Server Password</b> here. (Port is normally 4455.)</li>
   </ol>
   <div class="row">
-    <input id="obsHost" placeholder="Server IP (e.g. 192.168.1.20)" autocomplete="off" inputmode="decimal">
+    <input id="obsPass" type="password" placeholder="OBS WebSocket password" autocomplete="off">
     <input id="obsPort" placeholder="Port" value="4455" style="max-width:80px" inputmode="numeric">
-    <input id="obsPass" type="password" placeholder="Password" autocomplete="off">
+    <button id="obsSave">Save &amp; connect</button>
   </div>
-  <div class="acctRow">
-    <button id="obsConnect">Connect to OBS</button>
-    <button id="obsQr">📱 Show QR for tablet</button>
-    <button id="obsForget" style="display:none">Disconnect</button>
-    <span id="obsInfo" class="hint">Not connected.</span>
-  </div>
-  <h4 id="modSetup">Moderating from this panel</h4>
+  <p id="obsInfo" class="hint">Not connected yet.</p>
+
+  <h4>2 · Add the overlay</h4>
   <ol>
-    <li>Go to <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> and click <b>Register Your Application</b>.</li>
-    <li>Name it anything (e.g. "Otacat Highlighter"), category <b>Chat Bot</b>, client type <b>Public</b>.</li>
-    <li>For <b>OAuth Redirect URLs</b>, add this exact address:</li>
+    <li>In OBS: <b>Sources → + → Browser</b>. Tick <b>Local file</b> and choose <b>overlay.html</b> from this same folder.</li>
+    <li>Width <b>1920</b>, Height <b>1080</b>, and tick <b>Control audio via OBS</b>. Then click <b>Test</b> up top.</li>
   </ol>
-  <div class="row"><input id="redirectUrl" readonly><button data-copy="redirectUrl">Copy</button></div>
-  <ol start="4"><li>Save, open the app with <b>Manage</b>, and paste its <b>Client ID</b> here:</li></ol>
+
+  <h4>3 · Using a tablet too (optional)</h4>
+  <ol>
+    <li>Press <b>Show QR</b> and scan it with the tablet's camera. The tablet opens the panel and pairs with this dock.</li>
+    <li>From then on: open OBS, open the panel on the tablet. Pins go tablet → this dock → stream (over your Wi-Fi when it can).</li>
+  </ol>
+  <label class="hint" for="tabletBase">Tablet page address (your GitHub Pages site)</label>
+  <div class="row"><input id="tabletBase" autocomplete="off" spellcheck="false"></div>
+  <div class="acctRow">
+    <button id="pairQr">📱 Show QR</button>
+    <button id="pairCopy">Copy tablet link</button>
+    <button id="pairNew" title="Unpairs every tablet that has the old code">New pairing code</button>
+    <span class="hint">Pairing code: <b id="pairCode"></b></span>
+  </div>
+  <p id="tabletInfo" class="hint">Tablet link starting…</p>
+  </div>
+
+  <h4 id="modSetup">4 · Moderating from this dock (optional)</h4>
+  <ol>
+    <li>Go to <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> → <b>Register Your Application</b>
+      (or use the app you already made). Category <b>Chat Bot</b>, client type <b>Public</b>. For the redirect URL, <code>http://localhost</code> is fine.</li>
+    <li>Paste its <b>Client ID</b> here and click <b>Log in with Twitch</b>. You'll get a short code to enter at <b>twitch.tv/activate</b>.</li>
+  </ol>
   <div class="row"><input id="clientId" placeholder="Client ID" autocomplete="off"></div>
   <div class="acctRow">
     <button id="loginBtn">Log in with Twitch</button>
@@ -150,12 +176,11 @@
       </select>
     </label>
   </div>
-  <p class="hint">Log in from the OBS dock itself so the dock gets the tools. Your login stays in this panel only; it is never sent to the overlay or the relay.</p>
+  <div id="codeBox" style="display:none"></div>
+  <p class="hint" id="savedNote">Your login and OBS password are saved only in this dock on this PC.</p>
 </div>
 <div id="style">
   <div id="previewWrap"><iframe id="previewFrame" src="overlay.html#preview" title="Preview" allow="autoplay"></iframe></div>
-  <label class="field check" style="margin-top:10px"><input type="checkbox" id="sendLook">
-    <span>This panel sets the look - send these style settings with each message. <span class="hint">Untick on a second device (like a tablet) so it pins messages without changing your look.</span></span></label>
   <div class="grid" id="styleGrid"></div>
   <div class="styleBtns">
     <button id="replay">↻ Replay preview</button>
@@ -181,7 +206,8 @@
 </div>
 <div class="status">
   <span><span class="dot" id="chatDot"></span><span id="chatStatus">Connecting to chat…</span></span>
-  <span><span class="dot" id="ovDot"></span><span id="ovStatus">Connecting to relay…</span></span>
+  <span><span class="dot" id="ovDot"></span><span id="ovStatus">Connecting to OBS…</span></span>
+  <span id="tabWrap"><span class="dot" id="tabDot"></span><span id="tabStatus">Tablet link starting…</span></span>
   <span class="hint">Click a message to put it on stream.</span>
 </div>
 </div>
@@ -191,9 +217,8 @@
 <div id="qrModal" role="dialog" aria-label="QR code for your tablet">
   <div class="qrCard">
     <canvas id="qrCanvas" width="320" height="320"></canvas>
-    <p><b>Scan this with your tablet's camera.</b> It opens your panel already connected to OBS.</p>
-    <p id="qrNote" class="hint"></p>
-    <p class="hint">It contains your room code and OBS password - don't show it on stream.</p>
+    <p><b>Scan this with your tablet's camera.</b> It opens the panel already paired with this dock.</p>
+    <p class="hint">It contains your pairing code - anyone with it can put messages on your stream, so don't show it on stream.</p>
     <button id="qrClose">Close</button>
   </div>
 </div>
@@ -213,7 +238,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   let channel = (params.get('channel') || localStorage.getItem('channel') || 'otacat').toLowerCase().replace(/^#/, '');
   $('channel').value = channel;
 
-  // ---------- avatars (looked up by the local server, cached) ----------
+  // ---------- avatars (looked up online, cached) ----------
   const avatars = new Map();
   async function lookupAvatar(login) {
     try {
@@ -231,234 +256,25 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     return avatars.get(login);
   }
 
-  // ---------- coming back from the Twitch login page ----------
-  let authNote = '';
-  {
-    const ret = new URLSearchParams(location.hash.slice(1));
-    if (ret.has('access_token') || params.has('error')) {
-      const ok = ret.has('access_token') && ret.get('state') && ret.get('state') === localStorage.getItem('authState');
-      if (ok) { localStorage.setItem('twitchToken', ret.get('access_token')); authNote = 'Logged in to Twitch.'; }
-      else authNote = params.get('error_description') || 'Twitch login was cancelled.';
-      localStorage.removeItem('authState');
-      history.replaceState(null, '', location.pathname); // the room code is restored from storage below
-    }
-  }
-
-  // ---------- settings carried in the link by the QR code (#room&obs=...&remote=1) ----------
-  // Everything after # stays on the device (browsers never send it to GitHub). We save it, then tidy the address.
-  {
-    const [room, ...rest] = location.hash.slice(1).split('&');
-    const hp = new URLSearchParams(rest.join('&'));
-    if (hp.has('obs')) {
-      try {
-        const b64 = hp.get('obs').replace(/-/g, '+').replace(/_/g, '/');
-        const c = JSON.parse(decodeURIComponent(escape(atob(b64))));
-        if (c && typeof c.h === 'string') localStorage.setItem('obsws', JSON.stringify({ host: c.h, port: parseInt(c.p, 10) || 4455, pass: String(c.w || '') }));
-      } catch {}
-    }
-    if (hp.get('remote') === '1') localStorage.setItem('sendLook', 'no'); // a second device shouldn't change your look
-    if (rest.length) history.replaceState(null, '', location.pathname + location.search + '#' + room);
-  }
-
-  // ---------- secret room code shared with the overlay (via ntfy.sh relay) ----------
-  const validTopic = t => /^[A-Za-z0-9_-]{16,64}$/.test(t);
-  let topic = location.hash.slice(1);
-  if (!validTopic(topic) && !authNote) setTimeout(() => $('setup').classList.add('open')); // first visit: show the links
-  if (params.has('newcode')) topic = '';
-  else if (!validTopic(topic)) topic = localStorage.getItem('topic') || '';
-  if (!validTopic(topic)) {
-    const a = crypto.getRandomValues(new Uint8Array(18));
-    topic = 'otacat-' + Array.from(a, b => b.toString(36).padStart(2, '0')).join('').slice(0, 28);
-  }
-  localStorage.setItem('topic', topic);
-  if (location.hash.slice(1) !== topic) history.replaceState(null, '', '#' + topic);
-  const base = location.href.split('#')[0].replace(/[?].*$/, '').replace(/index\.html$/, '');
-  const overlayURL = base + 'overlay.html#' + topic;
-  const panelURL = base + '#' + topic;
-  $('overlayUrl').value = overlayURL;
-  $('panelUrl').value = panelURL;
-  document.querySelectorAll('[data-copy]').forEach(btn => btn.onclick = () => {
-    const input = $(btn.dataset.copy); input.select();
-    navigator.clipboard?.writeText(input.value).catch(() => document.execCommand('copy'));
-    btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1200);
-  });
-  $('setupToggle').onclick = () => $('setup').classList.toggle('open');
-
-  // ---------------- PeerJS signalling helpers (same as in overlay.html) ----------------
-  const PEER_SERVER = 'wss://0.peerjs.com/peerjs';
-  async function roomPeerId(room) { // scrambled name, so the room code itself never leaves your devices
-    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('otacat-overlay:' + room));
-    return 'otacat-' + Array.from(new Uint8Array(h).slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
-  }
-  function peerSignal(id, token, onMsg, onState = () => {}) {
-    let ws = null, hb = null, ready = false, tries = 0;
-    function open() {
-      ready = false;
-      try { ws = new WebSocket(`${PEER_SERVER}?key=peerjs&id=${encodeURIComponent(id)}&token=${encodeURIComponent(token)}&version=1.5.4`); }
-      catch { return retry(); }
-      ws.onmessage = e => {
-        let m; try { m = JSON.parse(e.data); } catch { return; }
-        if (m.type === 'OPEN') { ready = true; tries = 0; onState('open'); }
-        else if (m.type === 'ID-TAKEN' || m.type === 'ERROR') onState(m.type);
-        else onMsg(m);
-      };
-      ws.onopen = () => { clearInterval(hb); hb = setInterval(() => { try { ws.send('{"type":"HEARTBEAT"}'); } catch {} }, 5000); };
-      ws.onclose = () => { clearInterval(hb); ready = false; onState('closed'); retry(); };
-      ws.onerror = () => {};
-    }
-    function retry() { setTimeout(open, Math.min(60000, 2000 * Math.pow(2, tries++))); }
-    open();
-    return {
-      ready: () => ready && ws && ws.readyState === 1,
-      send: (type, dst, payload) => { if (!(ready && ws.readyState === 1)) return false; ws.send(JSON.stringify({ type, dst, payload })); return true; },
-    };
-  }
-
-  // How messages reach the overlay, fastest first:
-  //  1. Inside OBS: straight to the overlay (BroadcastChannel). No internet, no limits.
-  //  2. Another device (tablet, laptop): a direct Wi-Fi link to the overlay (WebRTC).
-  //     The relay is only used for the 2-message handshake that sets it up.
-  //  3. Fallback: the ntfy.sh relay, one relay message per pin.
-  let bc = null, directOk = false;
-  try { bc = new BroadcastChannel('otacat-room-' + topic); } catch {}
-  const waiting = new Map();
-  if (bc) bc.onmessage = e => {
-    const d = e.data || {};
-    if (d.type === 'ack' && waiting.has(d.id)) { waiting.get(d.id)(true); waiting.delete(d.id); }
-    if (d.type === 'ack' || d.type === 'pong') { if (!directOk) { directOk = true; stopRtc(); } updateLink(); }
-  };
-  function sendDirect(cmd) {
-    if (!bc) return Promise.resolve(false);
-    return new Promise(resolve => {
-      waiting.set(cmd.id, resolve);
-      bc.postMessage(cmd);
-      setTimeout(() => { if (waiting.has(cmd.id)) { waiting.delete(cmd.id); resolve(false); } }, 500);
-    });
-  }
-
-  // ---------- Wi-Fi link (WebRTC data channel) ----------
-  const panelId = 'p-' + Math.random().toString(36).slice(2, 10);
-  const ICE = { iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    // PeerJS's free relay servers: used only if a direct Wi-Fi connection is blocked (firewall/router)
-    { urls: ['turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
-  ] };
-  let pc = null, dc = null, rtcRetry = null, nextTry = 0, backoff = 5000, lastPong = 0, autoFails = 0;
-  let rtcStep = '', rtcProblem = '', linkKind = 'Wi-Fi';
-  const dcWaiting = new Map();
-  const rtcOpen = () => dc && dc.readyState === 'open';
-  function gathered(conn, ms = 2500) { // wait until all connection routes are known (fewer relay messages)
-    return new Promise(res => {
-      if (conn.iceGatheringState === 'complete') return res();
-      const t = setTimeout(res, ms);
-      conn.addEventListener('icegatheringstatechange', () => { if (conn.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
-    });
-  }
-  function stopRtc() { rtcStep = ''; clearTimeout(rtcRetry); rtcRetry = null; const c = pc, d = dc; pc = dc = null; try { d?.close(); c?.close(); } catch {} }
-  function linkDead() { if (!pc) return; stopRtc(); updateLink(); startRtc(true); }
-  async function relayPost(obj) {
-    const r = await fetch('https://ntfy.sh/' + topic, { method: 'POST', body: JSON.stringify(obj) });
-    if (!r.ok) throw new Error(r.status === 429 ? 'limit' : 'relay error ' + r.status);
-  }
-  // Each attempt costs one relay message, so retries back off: 5s, 10s, 20s ... up to 5 minutes.
-  async function startRtc(auto = false) {
-    if (directOk || obsWanted || rtcOpen() || !window.RTCPeerConnection) return;
-    // after 6 unanswered tries (OBS probably closed), wait for you to pin or wake the device
-    if (auto && autoFails >= 6) return updateLink();
-    const wait = nextTry - Date.now();
-    if (wait > 0) { if (!rtcRetry) rtcRetry = setTimeout(() => { rtcRetry = null; startRtc(auto); }, wait); return; }
-    nextTry = Date.now() + backoff; backoff = Math.min(backoff * 2, 300000);
-    stopRtc();
-    const conn = pc = new RTCPeerConnection(ICE);
-    const chan = dc = conn.createDataChannel('cmd');
-    chan.onopen = async () => {
-      backoff = 5000; nextTry = 0; autoFails = 0; lastPong = Date.now(); rtcProblem = ''; linkKind = 'Wi-Fi';
-      try { // which route did we get? direct on the network, or through PeerJS's relay server
-        const stats = await conn.getStats(); let pair = null; const cands = {};
-        stats.forEach(r => { if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r; if (r.type === 'local-candidate') cands[r.id] = r; });
-        if (pair && cands[pair.localCandidateId]?.candidateType === 'relay') linkKind = 'relay server';
-      } catch {}
-      updateLink();
-    };
-    chan.onclose = () => { if (dc === chan) linkDead(); };
-    conn.onconnectionstatechange = () => {
-      if (pc !== conn) return;
-      if (conn.connectionState === 'connecting') { rtcStep = 'Overlay answered - connecting…'; updateLink(); }
-      if (conn.connectionState === 'failed' && !rtcOpen()) rtcProblem = 'overlay answered, but the connection was blocked';
-      if (['failed', 'disconnected', 'closed'].includes(conn.connectionState)) linkDead();
-    };
-    chan.onmessage = e => {
-      let d; try { d = JSON.parse(e.data); } catch { return; }
-      if (d.type === 'pong') lastPong = Date.now();
-      if (d.type === 'ack' && dcWaiting.has(d.id)) { lastPong = Date.now(); dcWaiting.get(d.id)(true); dcWaiting.delete(d.id); }
-    };
-    try {
-      await conn.setLocalDescription(await conn.createOffer());
-      await gathered(conn);
-      if (pc !== conn) return;
-      // ask the overlay through PeerJS first; ntfy.sh only if PeerJS can't be reached
-      if (await offerViaPeer(conn)) rtcStep = 'Asking the overlay (PeerJS)…';
-      else { await offerViaRelay(conn); rtcStep = 'Asking the overlay (relay)…'; }
-      updateLink();
-      // no answer (overlay not open, or nothing got through): try again later
-      setTimeout(() => {
-        if (pc !== conn || rtcOpen()) return;
-        if (!conn.currentRemoteDescription) rtcProblem = "the overlay didn't answer - refresh it in OBS";
-        else if (!rtcProblem) rtcProblem = 'overlay answered, but the connection was blocked';
-        autoFails++; linkDead();
-      }, 15000);
-    } catch (e) { if (pc === conn) { autoFails++; stopRtc(); updateLink(); startRtc(true); } }
-  }
-
-  // --- PeerJS matchmaking (free server; only connection details pass through it) ---
-  let sig = null, ovPeerId = null;
-  const peerToken = Math.random().toString(36).slice(2, 14);
-  const myPeerId = 'otacat-p-' + Math.random().toString(36).slice(2, 12);
-  async function ensureSig() {
-    if (sig || !window.WebSocket || !window.crypto?.subtle) return sig;
-    ovPeerId = await roomPeerId(topic);
-    sig = peerSignal(myPeerId, peerToken, m => {
-      if (m.src !== ovPeerId) return;
-      if (m.type === 'ANSWER' && m.payload && m.payload.kind === 'otacat' && pc && !pc.currentRemoteDescription) {
-        pc.setRemoteDescription({ type: 'answer', sdp: m.payload.sdp }).then(() => { rtcStep = 'Overlay answered - connecting…'; updateLink(); }).catch(() => {});
-      }
-      // overlay isn't on PeerJS right now: fall back to the relay for this attempt
-      if (m.type === 'EXPIRE' && pc && !pc.currentRemoteDescription) offerViaRelay(pc).catch(() => {});
-    });
-    return sig;
-  }
-  async function offerViaPeer(conn) {
-    const s = await ensureSig(); if (!s) return false;
-    for (let i = 0; i < 25 && !s.ready(); i++) await new Promise(r => setTimeout(r, 200)); // up to 5s to connect
-    if (pc !== conn || !s.ready()) return false;
-    return s.send('OFFER', ovPeerId, { kind: 'otacat', sdp: conn.localDescription.sdp });
-  }
-  async function offerViaRelay(conn) {
-    await relayPost({ type: 'rtc-offer', from: panelId, sdp: conn.localDescription.sdp });
-  }
-  // Heartbeat: notice quickly when the overlay was refreshed or OBS closed
-  setInterval(() => {
-    if (!rtcOpen()) return;
-    if (Date.now() - lastPong > 12000) return linkDead();
-    try { dc.send('{"type":"ping"}'); } catch {}
-  }, 4000);
-  function sendRtc(cmd) {
-    if (!rtcOpen()) return Promise.resolve(false);
-    return new Promise(resolve => {
-      dcWaiting.set(cmd.id, resolve);
-      try { dc.send(JSON.stringify(cmd)); } catch { dcWaiting.delete(cmd.id); return resolve(false); }
-      setTimeout(() => { if (dcWaiting.has(cmd.id)) { dcWaiting.delete(cmd.id); resolve(false); linkDead(); } }, 1000);
-    });
-  }
-
-
-  // ---------- OBS WebSocket (for a tablet or another device on your Wi-Fi) ----------
-  // The panel connects to OBS's own WebSocket server, and OBS hands each pin to the overlay
-  // (obs-browser "emit_event" -> a window event in every browser source).
-  const obsCfg = (() => { try { return JSON.parse(localStorage.getItem('obsws') || 'null'); } catch { return null; } })();
-  var obsWs = null, obsReadyFlag = false, obsRetry = null, obsTries = 0, obsWanted = false, obsReqs = new Map(), obsMsg = 'Not connected.';
+  // ---------- connection to OBS (its built-in WebSocket server, on this PC) ----------
+  // Each pin goes to OBS, and OBS hands it to the overlay browser source
+  // (obs-browser "emit_event" -> a window event in the overlay). Nothing leaves your PC.
+  // In the OBS dock this page is a local file, so OBS is on this PC. (If it's ever served over plain
+  // http from another PC on the network, OBS is assumed to be at that PC's address.)
+  // Opened from a website (GitHub Pages) = the tablet panel. ?mode=tablet forces it, for testing.
+  const TABLET = location.protocol === 'https:' || /[?&]mode=tablet\b/.test(location.search);
+  const OBS_HOST = location.protocol === 'http:' && !['localhost', '127.0.0.1', ''].includes(location.hostname)
+    ? location.hostname : '127.0.0.1';
+  let obsCfg = { port: 4455, pass: '' };
+  try { Object.assign(obsCfg, JSON.parse(localStorage.getItem('obsws') || '{}')); } catch {}
+  let obsWs = null, obsReadyFlag = false, obsRetry = null, obsReqs = new Map(), obsMsg = 'Connecting to OBS…';
   const obsReady = () => obsReadyFlag && obsWs && obsWs.readyState === 1;
-  function setObsInfo(text) { obsMsg = text; $('obsInfo').textContent = text; updateLink(); }
+  function updateLink() {
+    $('ovDot').classList.toggle('on', obsReady());
+    $('ovStatus').textContent = obsReady() ? 'Connected to OBS' : obsMsg;
+    $('obsInfo').textContent = obsReady() ? `Connected to OBS ✓ (${OBS_HOST === '127.0.0.1' ? 'this PC' : OBS_HOST}, port ${obsCfg.port})` : obsMsg;
+  }
+  function setObs(text) { obsMsg = text; updateLink(); }
   async function sha256b64(str) {
     const bytes = new TextEncoder().encode(str);
     let hash;
@@ -485,77 +301,188 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     const out = new Uint8Array(32); const odv = new DataView(out.buffer); H.forEach((v, i) => odv.setUint32(i * 4, v >>> 0)); return out;
   }
-  function obsConnect(cfg) {
-    clearTimeout(obsRetry); obsWanted = true; obsReadyFlag = false;
-    try { obsWs?.close(); } catch {}
-    let ws;
-    try { ws = obsWs = new WebSocket(`ws://${cfg.host}:${cfg.port}`); }
-    catch (e) {
-      obsWanted = false;
-      return setObsInfo("This browser won't let a secure (https) page connect to OBS. Try a different browser on this device, or ask me for the local version.");
-    }
-    setObsInfo(`Connecting to OBS at ${cfg.host}:${cfg.port}…`);
-    let gotHello = false;
+
+  function obsConnect() {
+    clearTimeout(obsRetry); obsReadyFlag = false;
+    const old = obsWs; obsWs = null; try { old?.close(); } catch {}
+    let ws, gotHello = false, needsPass = false;
+    try { ws = obsWs = new WebSocket(`ws://${OBS_HOST}:${obsCfg.port}`); }
+    catch { return setObs("Couldn't start a connection to OBS."); }
     ws.onmessage = async e => {
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.op === 0) { // Hello
         gotHello = true;
         const d = { rpcVersion: 1, eventSubscriptions: 0 };
         if (m.d.authentication) {
-          const secret = await sha256b64(cfg.pass + m.d.authentication.salt);
-          d.authentication = await sha256b64(secret + m.d.authentication.challenge);
+          needsPass = true;
+          if (!obsCfg.pass) { $('setup').classList.add('open'); setObs('Type your OBS WebSocket password in ⚙ Setup.'); return ws.close(); }
+          d.authentication = await sha256b64((await sha256b64(obsCfg.pass + m.d.authentication.salt)) + m.d.authentication.challenge);
         }
         ws.send(JSON.stringify({ op: 1, d }));
       } else if (m.op === 2) { // Identified
-        obsReadyFlag = true; obsTries = 0; stopRtc();
-        setObsInfo(`Connected to OBS at ${cfg.host}:${cfg.port}`);
+        obsReadyFlag = true; updateLink();
       } else if (m.op === 7 && obsReqs.has(m.d.requestId)) {
-        obsReqs.get(m.d.requestId)(!!m.d.requestStatus?.result, m.d.requestStatus);
+        obsReqs.get(m.d.requestId)(m.d.requestStatus || {});
         obsReqs.delete(m.d.requestId);
       }
     };
     ws.onclose = e => {
       if (obsWs !== ws) return;
-      const was = obsReadyFlag; obsReadyFlag = false;
-      if (e.code === 4009) { obsWanted = false; return setObsInfo('OBS said the password is wrong - check it in Tools → WebSocket Server Settings.'); }
-      if (!gotHello && !was) setObsInfo(`Couldn't reach OBS at ${cfg.host}:${cfg.port}. Check the IP and port, that the WebSocket server is enabled, and that Windows Firewall allows OBS on private networks.`);
-      else setObsInfo('Lost connection to OBS - reconnecting…');
-      if (obsWanted) obsRetry = setTimeout(() => obsConnect(cfg), Math.min(30000, 3000 * Math.pow(2, obsTries++)));
+      obsReadyFlag = false;
+      if (e.code === 4009) { $('setup').classList.add('open'); return setObs('OBS says the WebSocket password is wrong - fix it in ⚙ Setup.'); }
+      if (needsPass && !obsCfg.pass) return;
+      setObs(gotHello ? 'Lost connection to OBS - reconnecting…'
+        : OBS_HOST === '127.0.0.1'
+          ? "Can't reach OBS's WebSocket. In OBS: Tools → WebSocket Server Settings → tick Enable WebSocket server."
+          : `Can't reach OBS at ${OBS_HOST}:${obsCfg.port}. Is OBS open, with its WebSocket server enabled?`);
+      obsRetry = setTimeout(obsConnect, 3000);
     };
     ws.onerror = () => {};
   }
-  function sendObs(cmd) {
-    if (!obsReady()) return Promise.resolve(false);
-    return new Promise(resolve => {
-      const requestId = 'r' + cmd.id;
-      obsReqs.set(requestId, ok => resolve(ok));
-      obsWs.send(JSON.stringify({ op: 6, d: { requestType: 'CallVendorRequest', requestId, requestData: {
-        vendorName: 'obs-browser', requestType: 'emit_event',
-        requestData: { event_name: 'otacat-cmd', event_data: { ...cmd, room: topic } },
-      } } }));
-      setTimeout(() => { if (obsReqs.has(requestId)) { obsReqs.delete(requestId); resolve(false); } }, 2000);
-    });
+  $('obsSave').onclick = () => {
+    obsCfg = { port: parseInt($('obsPort').value, 10) || 4455, pass: $('obsPass').value };
+    localStorage.setItem('obsws', JSON.stringify(obsCfg));
+    setObs('Connecting to OBS…'); obsConnect();
+  };
+  $('obsPass').value = obsCfg.pass || ''; $('obsPort').value = obsCfg.port;
+  $('setupToggle').onclick = () => $('setup').classList.toggle('open');
+  if (!TABLET) {
+    if (!obsCfg.pass) setTimeout(() => $('setup').classList.add('open')); // first time: show setup
+    obsConnect();
   }
 
-  // ---------- QR code for the tablet ----------
-  // Checks the password against OBS on this PC first, then draws a QR with the tablet's ready-made link.
-  function obsVerifyLocal(port, pass) {
-    return new Promise(resolve => {
-      let ws, done = false;
-      const finish = r => { if (done) return; done = true; try { ws.close(); } catch {} resolve(r); };
-      try { ws = new WebSocket(`ws://127.0.0.1:${port}`); } catch { return resolve('unreachable'); }
-      ws.onmessage = async e => {
-        let m; try { m = JSON.parse(e.data); } catch { return; }
-        if (m.op === 0) {
-          const d = { rpcVersion: 1, eventSubscriptions: 0 };
-          if (m.d.authentication) d.authentication = await sha256b64((await sha256b64(pass + m.d.authentication.salt)) + m.d.authentication.challenge);
-          ws.send(JSON.stringify({ op: 1, d }));
-        } else if (m.op === 2) finish('ok');
-      };
-      ws.onclose = e => finish(e.code === 4009 ? 'badpass' : 'unreachable');
-      ws.onerror = () => {};
-      setTimeout(() => finish('unreachable'), 4000);
+  // ======================================================================================
+  // Tablet link. The same index.html runs in two places:
+  //  - DOCK: the local file inside OBS. Talks to OBS, and also answers tablets.
+  //  - TABLET: this page opened from your GitHub Pages site on another device. It never
+  //    talks to OBS (browsers block that from https); it sends each pin to the dock instead.
+  // The dock and tablet find each other through PeerJS's free matchmaking server (only the
+  // connection details pass through it), then talk directly over your Wi-Fi with WebRTC.
+  // ======================================================================================
+  const PEER_SERVER = 'wss://0.peerjs.com/peerjs';
+  const ICE = { iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    // PeerJS's free relay: only used if a direct Wi-Fi connection is blocked
+    { urls: ['turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+  ] };
+  const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I mix-ups
+  const randStr = (n, chars = 'abcdefghijklmnopqrstuvwxyz0123456789') =>
+    Array.from(crypto.getRandomValues(new Uint8Array(n)), b => chars[b % chars.length]).join('');
+  const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const showCode = c => c.slice(0, 4) + '-' + c.slice(4);
+  async function dockPeerId(code) { // scrambled, so the pairing code itself never leaves your devices
+    const bytes = new TextEncoder().encode('otacat-dock:' + code);
+    const h = window.crypto?.subtle ? new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)) : sha256Fallback(bytes);
+    return 'otacat-dock-' + Array.from(h.slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
+  }
+  function gathered(conn, ms = 2500) { // wait until all connection routes are known, so one message carries them all
+    return new Promise(res => {
+      if (conn.iceGatheringState === 'complete') return res();
+      const t = setTimeout(res, ms);
+      conn.addEventListener('icegatheringstatechange', () => { if (conn.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
     });
+  }
+  // Raw PeerJS signalling. The server kicks anyone whose messages aren't shaped like PeerJS's own,
+  // so OFFER/ANSWER payloads use its format: { sdp: { type, sdp }, type: 'data', connectionId, ... }.
+  function peerSignal(id, token, onMsg, onState) {
+    let ws = null, hb = null, ready = false, tries = 0, stopped = false, retryT = null;
+    function open() {
+      ready = false;
+      try { ws = new WebSocket(`${PEER_SERVER}?key=peerjs&id=${encodeURIComponent(id)}&token=${encodeURIComponent(token)}&version=1.5.4`); }
+      catch { return retry(); }
+      const me = ws;
+      ws.onmessage = e => {
+        let m; try { m = JSON.parse(e.data); } catch { return; }
+        if (m.type === 'OPEN') { ready = true; tries = 0; onState('open'); }
+        else if (m.type === 'ID-TAKEN' || m.type === 'ERROR') onState(m.type);
+        else onMsg(m);
+      };
+      ws.onopen = () => { clearInterval(hb); hb = setInterval(() => { try { me.send('{"type":"HEARTBEAT"}'); } catch {} }, 5000); };
+      ws.onclose = () => { if (ws !== me) return; clearInterval(hb); ready = false; if (!stopped) { onState('closed'); retry(); } };
+      ws.onerror = () => {};
+    }
+    function retry() { clearTimeout(retryT); retryT = setTimeout(open, Math.min(30000, 2000 * Math.pow(2, tries++))); }
+    open();
+    return {
+      ready: () => ready && ws && ws.readyState === 1,
+      send: (type, dst, payload) => { if (!(ready && ws.readyState === 1)) return false; ws.send(JSON.stringify({ type, dst, payload })); return true; },
+      close: () => { stopped = true; clearTimeout(retryT); clearInterval(hb); try { ws.close(); } catch {} },
+    };
+  }
+  const setTabLight = (on, text) => { $('tabDot').classList.toggle('on', on); $('tabStatus').textContent = text; };
+
+  // ---------- DOCK side: answer tablets and pass their pins to OBS ----------
+  let pairCode = cleanCode(localStorage.getItem('pairCode'));
+  const DEFAULT_TABLET_BASE = 'https://otacattv.github.io/OtacatTestingViewer/';
+  const tablets = new Map(); // tablet's PeerJS id -> { conn, ch }
+  let dockSig = null, dockSigState = 'starting';
+  const tabletLink = () => {
+    let b = ($('tabletBase').value.trim() || DEFAULT_TABLET_BASE).replace(/[#?].*$/, '');
+    if (!b.endsWith('/') && !/\.html$/i.test(b)) b += '/';
+    return b + '#pair=' + pairCode;
+  };
+  function renderDock() {
+    const n = [...tablets.values()].filter(t => t.ch && t.ch.readyState === 'open').length;
+    let text;
+    if (n) text = n === 1 ? '📱 Tablet connected' : `📱 ${n} tablets connected`;
+    else if (dockSigState === 'open') text = 'Tablet link ready - no tablet connected';
+    else if (dockSigState === 'ID-TAKEN') text = 'Tablet link: this pairing code is in use by another open copy of this panel - close it, or press New pairing code.';
+    else text = 'Tablet link: reaching the PeerJS server… (needs internet)';
+    $('tabletInfo').textContent = text;
+    setTabLight(n > 0, n ? text : dockSigState === 'open' ? 'No tablet' : 'Tablet link offline');
+  }
+  function dropTablet(src, entry) {
+    if (tablets.get(src) !== entry) return;
+    tablets.delete(src);
+    try { entry.ch?.close(); entry.conn.close(); } catch {}
+    renderDock();
+  }
+  async function answerTablet(m) {
+    const p = m.payload || {}, src = m.src;
+    const sdp = p.sdp && p.sdp.type === 'offer' ? p.sdp.sdp : null;
+    if (typeof src !== 'string' || typeof sdp !== 'string' || sdp.length > 12000 || typeof p.connectionId !== 'string') return;
+    const old = tablets.get(src); if (old) dropTablet(src, old);
+    if (tablets.size >= 6) { const [k, v] = tablets.entries().next().value; dropTablet(k, v); }
+    const conn = new RTCPeerConnection(ICE), entry = { conn, ch: null };
+    tablets.set(src, entry);
+    conn.ondatachannel = e => {
+      const ch = entry.ch = e.channel;
+      ch.onopen = renderDock;
+      ch.onclose = () => dropTablet(src, entry);
+      ch.onmessage = ev => onTabletMessage(ch, ev.data);
+      if (ch.readyState === 'open') renderDock();
+    };
+    conn.onconnectionstatechange = () => { if (['failed', 'closed'].includes(conn.connectionState)) dropTablet(src, entry); };
+    try {
+      await conn.setRemoteDescription({ type: 'offer', sdp });
+      await conn.setLocalDescription(await conn.createAnswer());
+      await gathered(conn);
+      if (tablets.get(src) !== entry) return;
+      dockSig.send('ANSWER', src, { sdp: { type: 'answer', sdp: conn.localDescription.sdp }, type: 'data', connectionId: p.connectionId, browser: 'chrome' });
+    } catch { dropTablet(src, entry); }
+  }
+  async function onTabletMessage(ch, data) {
+    let cmd; try { cmd = JSON.parse(data); } catch { return; }
+    if (!cmd || typeof cmd !== 'object') return;
+    const reply = o => { try { ch.send(JSON.stringify(o)); } catch {} };
+    if (cmd.type === 'ping') return reply({ type: 'pong', obs: obsReady() });
+    if (cmd.type !== 'show' && cmd.type !== 'hide') return;
+    const out = { type: cmd.type };
+    if (cmd.type === 'show') { out.msg = cmd.msg; if (cmd.settings && typeof cmd.settings === 'object') out.settings = cmd.settings; }
+    try { await publish(out); reply({ type: 'ack', id: cmd.id, ok: true }); }
+    catch (e) { reply({ type: 'ack', id: cmd.id, ok: false, err: e.message }); }
+  }
+  async function startDockLink() {
+    dockSig?.close(); dockSig = null;
+    for (const [k, v] of [...tablets]) dropTablet(k, v);
+    dockSigState = 'starting'; renderDock();
+    if (!window.RTCPeerConnection || !window.WebSocket) { $('tabletInfo').textContent = "Tablet link: this OBS dock can't do WebRTC."; return; }
+    let token = localStorage.getItem('peerToken');
+    if (!token) { token = randStr(16); localStorage.setItem('peerToken', token); } // same token after a reload = we get our name back
+    const id = await dockPeerId(pairCode);
+    dockSig = peerSignal(id, token, m => {
+      if (m.type === 'OFFER' && m.payload && m.payload.metadata && m.payload.metadata.app === 'otacat') answerTablet(m);
+    }, st => { dockSigState = st; renderDock(); });
   }
   function drawQr(text) {
     const q = qrcode(0, 'M'); q.addData(text, 'Byte'); q.make();
@@ -567,95 +494,152 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
   }
   let qrTimer;
-  $('obsQr').onclick = async () => {
-    const host = $('obsHost').value.trim(), port = parseInt($('obsPort').value, 10) || 4455, pass = $('obsPass').value;
-    if (!/^[A-Za-z0-9.\-:\[\]]{3,100}$/.test(host)) return setObsInfo("First type the Server IP from OBS's Show Connect Info (like 192.168.1.20).");
-    $('obsQr').disabled = true; setObsInfo('Checking the password with OBS on this PC…');
-    const check = await obsVerifyLocal(port, pass);
-    $('obsQr').disabled = false;
-    if (check === 'badpass') return setObsInfo('OBS says that password is wrong - check Tools → WebSocket Server Settings.');
-    const json = JSON.stringify({ h: host, p: port, w: pass });
-    const b64 = btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    drawQr(base + '#' + topic + '&obs=' + b64 + '&remote=1');
-    $('qrNote').textContent = check === 'ok'
-      ? 'Password checked with OBS ✓'
-      : "Couldn't check the password here (is the WebSocket server enabled in OBS?). The QR will still work if the details are right.";
-    $('qrModal').classList.add('open');
-    setObsInfo(check === 'ok' ? 'Password checked ✓ - scan the QR with your tablet' : obsMsg);
-    clearTimeout(qrTimer); qrTimer = setTimeout(() => $('qrModal').classList.remove('open'), 120000); // hides itself after 2 minutes
-  };
-  $('qrClose').onclick = () => { clearTimeout(qrTimer); $('qrModal').classList.remove('open'); };
-
-  $('obsConnect').onclick = () => {
-    const cfg = { host: $('obsHost').value.trim(), port: parseInt($('obsPort').value, 10) || 4455, pass: $('obsPass').value };
-    if (!/^[A-Za-z0-9.\-:\[\]]{3,100}$/.test(cfg.host)) return setObsInfo("Type the Server IP from OBS's Show Connect Info (like 192.168.1.20).");
-    localStorage.setItem('obsws', JSON.stringify(cfg));
-    $('obsForget').style.display = '';
-    obsConnect(cfg);
-  };
-  $('obsForget').onclick = () => {
-    obsWanted = false; clearTimeout(obsRetry); try { obsWs?.close(); } catch {} obsWs = null; obsReadyFlag = false;
-    localStorage.removeItem('obsws'); $('obsForget').style.display = 'none'; setObsInfo('Not connected.');
-  };
-  if (obsCfg) {
-    $('obsHost').value = obsCfg.host; $('obsPort').value = obsCfg.port; $('obsPass').value = obsCfg.pass || '';
-    $('obsForget').style.display = '';
-    setTimeout(() => obsConnect(obsCfg), 0);
+  if (!TABLET) {
+    if (pairCode.length !== 8) { pairCode = randStr(8, CODE_CHARS); localStorage.setItem('pairCode', pairCode); }
+    $('pairCode').textContent = showCode(pairCode);
+    $('tabletBase').value = localStorage.getItem('tabletBase') || DEFAULT_TABLET_BASE;
+    $('tabletBase').onchange = () => localStorage.setItem('tabletBase', $('tabletBase').value.trim());
+    $('pairQr').onclick = () => {
+      drawQr(tabletLink()); $('qrModal').classList.add('open');
+      clearTimeout(qrTimer); qrTimer = setTimeout(() => $('qrModal').classList.remove('open'), 120000); // hides itself after 2 minutes
+    };
+    $('qrClose').onclick = () => { clearTimeout(qrTimer); $('qrModal').classList.remove('open'); };
+    $('pairCopy').onclick = () => {
+      const t = tabletLink();
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Tablet link copied'), () => prompt('Copy this link:', t));
+    };
+    $('pairNew').onclick = () => {
+      pairCode = randStr(8, CODE_CHARS); localStorage.setItem('pairCode', pairCode);
+      $('pairCode').textContent = showCode(pairCode);
+      startDockLink(); toast('New pairing code - scan the new QR on your tablet');
+    };
+    startDockLink();
   }
 
-  async function publish(cmd) {
-    cmd.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    if (await sendDirect(cmd)) return 'direct';
-    if (await sendObs(cmd)) return 'obs';
-    if (await sendRtc(cmd)) return 'wifi';
-    if (!directOk && !obsWanted) { autoFails = 0; startRtc(); } // try to (re)build the Wi-Fi link for next time
-    let r;
-    try { r = await fetch('https://ntfy.sh/' + topic, { method: 'POST', body: JSON.stringify(cmd) }); }
-    catch { // the relay didn't answer at all: wait 2s and try once more
-      await new Promise(res => setTimeout(res, 2000));
-      try { r = await fetch('https://ntfy.sh/' + topic, { method: 'POST', body: JSON.stringify(cmd) }); }
-      catch { throw new Error('unreachable'); }
-    }
-    if (r.status === 429) throw new Error('limit');
-    if (!r.ok) throw new Error('relay error ' + r.status);
-    return 'relay';
+  // ---------- TABLET side: send pins to the dock ----------
+  let tabSig = null, pc = null, dc = null, cid = '', tabRetry = null, tabWatch = null, backoff = 3000, lastPong = 0, dockObs = true;
+  const tabWaiting = new Map();
+  const tabOpen = () => dc && dc.readyState === 'open';
+  function tabStatus(text, on = tabOpen()) {
+    $('pairInfo').textContent = text;
+    $('ovDot').classList.toggle('on', on); $('ovStatus').textContent = text;
   }
-
-  // Status light: best link available right now
-  let relayUp = false;
-  function updateLink(note) {
-    let ok = relayUp, text = relayUp ? 'Relay connected' : 'Relay reconnecting…';
-    if (!relayUp && autoFails > 0) text = "Can't find the overlay - is OBS open?";
-    if (rtcProblem) text += ' · Direct link: ' + rtcProblem;
-    if (pc && !rtcOpen() && rtcStep) text = rtcStep;
-    if (note) text = note;
-    if (rtcOpen()) { ok = true; text = linkKind === 'Wi-Fi' ? 'Linked to overlay over Wi-Fi' : 'Linked to overlay (via PeerJS relay server)'; }
-    if (obsWanted) { ok = obsReady(); text = obsReady() ? 'Connected through OBS WebSocket' : obsMsg; }
-    if (directOk) { ok = true; text = 'Overlay linked directly in OBS'; }
-    $('ovDot').classList.toggle('on', ok); $('ovStatus').textContent = text;
+  function stopPc() { clearTimeout(tabWatch); const c = pc, d = dc; pc = dc = null; try { d?.close(); c?.close(); } catch {} }
+  function scheduleTab(ms = backoff) {
+    clearTimeout(tabRetry); tabRetry = setTimeout(tabConnect, ms);
+    backoff = Math.min(backoff * 2, 30000);
   }
-  function relayStatus(ok) { relayUp = ok; updateLink(); }
-  const relay = new EventSource('https://ntfy.sh/' + topic + '/sse');
-  relay.onopen = () => relayStatus(true);
-  // Not inside OBS? After a moment, set up the Wi-Fi link (works even if the relay is down)
-  setTimeout(() => { if (!directOk) startRtc(); }, 1500);
-  relay.onerror = () => relayStatus(false);
-  relay.onmessage = e => {
+  function tabDead(why) { if (!pc) return; stopPc(); tabStatus(why || 'Lost the OBS dock - reconnecting…', false); scheduleTab(2000); }
+  async function tabConnect() {
+    clearTimeout(tabRetry);
+    if (!pairCode) { tabStatus('Not paired yet - scan the QR from the OBS dock (⚙ Setup).', false); return; }
+    if (tabOpen()) return;
+    stopPc();
+    if (!tabSig) tabSig = peerSignal('otacat-tab-' + randStr(12), randStr(16), onTabSignal, st => {
+      if (st === 'open' && !pc && !tabOpen()) tabConnect();
+      else if (st !== 'open' && !tabOpen()) tabStatus('Reaching the PeerJS server… (needs internet)', false);
+    });
+    const conn = pc = new RTCPeerConnection(ICE);
+    const chan = dc = conn.createDataChannel('otacat');
+    const myCid = cid = 'dc_' + randStr(10);
+    chan.onopen = () => {
+      if (dc !== chan) return;
+      clearTimeout(tabWatch); backoff = 3000; lastPong = Date.now();
+      tabStatus('Linked to the OBS dock', true);
+      try { chan.send('{"type":"ping"}'); } catch {}
+    };
+    chan.onclose = () => { if (dc === chan) tabDead(); };
+    chan.onmessage = e => {
+      let d; try { d = JSON.parse(e.data); } catch { return; }
+      lastPong = Date.now();
+      if (d.type === 'pong' && dockObs !== !!d.obs) { dockObs = !!d.obs; tabStatus(dockObs ? 'Linked to the OBS dock' : "Linked to the dock, but the dock isn't connected to OBS", true); }
+      if (d.type === 'ack' && tabWaiting.has(d.id)) { tabWaiting.get(d.id)(d); tabWaiting.delete(d.id); }
+    };
+    conn.onconnectionstatechange = () => {
+      if (pc !== conn) return;
+      if (conn.connectionState === 'connecting') tabStatus('The dock answered - connecting…', false);
+      if (conn.connectionState === 'failed') tabDead("The dock answered, but the connection was blocked - retrying…");
+    };
     try {
-      const env = JSON.parse(e.data);
-      if (env.event && env.event !== 'message') return;
-      const m = JSON.parse(env.message);
-      if (m.type === 'rtc-answer' && m.to === panelId && pc && !pc.currentRemoteDescription) {
-        pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).then(() => { rtcStep = 'Overlay answered - connecting…'; updateLink(); }).catch(() => {});
-      }
-    } catch {}
-  };
-  // tablet woke up / tab came back: rebuild the link if it dropped
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && !directOk && !rtcOpen()) { nextTry = 0; autoFails = 0; startRtc(); }
-  });
-  // ask any overlay in this OBS whether it can hear us directly
-  if (bc) { bc.postMessage({ type: 'ping' }); setInterval(() => bc.postMessage({ type: 'ping' }), 15000); }
+      await conn.setLocalDescription(await conn.createOffer());
+      await gathered(conn);
+      for (let i = 0; i < 50 && pc === conn && !tabSig.ready(); i++) await new Promise(r => setTimeout(r, 200)); // up to 10s
+      if (pc !== conn) return;
+      if (!tabSig.ready()) { stopPc(); tabStatus("Can't reach the PeerJS server - is this device online?", false); return scheduleTab(); }
+      tabSig.send('OFFER', await dockPeerId(pairCode), { sdp: { type: 'offer', sdp: conn.localDescription.sdp }, type: 'data',
+        connectionId: myCid, label: 'otacat', reliable: true, serialization: 'raw', browser: 'chrome', metadata: { app: 'otacat' } });
+      tabStatus('Looking for the OBS dock…', false);
+      tabWatch = setTimeout(() => { if (pc === conn && !tabOpen()) { stopPc(); tabStatus("The OBS dock didn't answer - is OBS open with the Chat Highlighter dock?", false); scheduleTab(); } }, 15000);
+    } catch { if (pc === conn) { stopPc(); tabStatus("Couldn't start a connection on this device - retrying…", false); scheduleTab(); } }
+  }
+  function onTabSignal(m) {
+    if (m.type === 'ANSWER' && pc && m.payload && m.payload.connectionId === cid && !pc.currentRemoteDescription && m.payload.sdp) {
+      pc.setRemoteDescription({ type: 'answer', sdp: m.payload.sdp.sdp }).then(() => tabStatus('The dock answered - connecting…', false)).catch(() => {});
+    }
+    if (m.type === 'EXPIRE' && pc && !pc.currentRemoteDescription) { // nobody is listening under that pairing code
+      stopPc(); tabStatus("The OBS dock isn't online - open OBS (with the Chat Highlighter dock). Retrying…", false); scheduleTab();
+    }
+  }
+  async function publishViaDock(cmd) {
+    if (!tabOpen()) throw new Error('not-connected');
+    cmd.id = Date.now().toString(36) + randStr(6);
+    const ack = await new Promise(resolve => {
+      tabWaiting.set(cmd.id, resolve);
+      try { dc.send(JSON.stringify(cmd)); } catch { tabWaiting.delete(cmd.id); return resolve({ ok: false, err: 'not-connected' }); }
+      setTimeout(() => { if (tabWaiting.has(cmd.id)) { tabWaiting.delete(cmd.id); resolve({ ok: false, err: 'The dock did not reply' }); } }, 5000);
+    });
+    if (!ack.ok) throw new Error(ack.err === 'not-connected' ? 'dock-no-obs' : ack.err || 'failed');
+  }
+  if (TABLET) {
+    // tablet layout: hide the OBS-only setup, show pairing
+    $('dockOnly').style.display = 'none'; $('tabletOnly').style.display = ''; $('tabWrap').style.display = 'none';
+    $('setupToggle').title = 'Pairing and moderation setup';
+    $('modSetup').textContent = 'Moderating from this tablet (optional)';
+    $('savedNote').textContent = 'Your pairing code and Twitch login are saved only on this tablet.';
+    const hp = new URLSearchParams(location.hash.slice(1));
+    if (hp.has('pair')) {
+      const c = cleanCode(hp.get('pair'));
+      if (c.length === 8) { pairCode = c; localStorage.setItem('pairCode', c); }
+      history.replaceState(null, '', location.pathname + location.search); // keep the code out of the address bar
+    }
+    if (pairCode.length !== 8) pairCode = '';
+    $('pairInput').value = pairCode ? showCode(pairCode) : '';
+    $('pairSave').onclick = () => {
+      const c = cleanCode($('pairInput').value);
+      if (c.length !== 8) return tabStatus('A pairing code has 8 letters/numbers, like ABCD-2345.', false);
+      pairCode = c; localStorage.setItem('pairCode', c); $('pairInput').value = showCode(c);
+      backoff = 3000; stopPc(); tabConnect();
+    };
+    if (!pairCode) setTimeout(() => $('setup').classList.add('open'));
+    // heartbeat: notice quickly when OBS closes or the dock reloads
+    setInterval(() => {
+      if (!tabOpen()) return;
+      if (Date.now() - lastPong > 12000) return tabDead();
+      try { dc.send('{"type":"ping"}'); } catch {}
+    }, 4000);
+    // tablets sleep: reconnect straight away when it wakes up
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && !tabOpen()) { backoff = 3000; tabConnect(); }
+    });
+    tabConnect();
+  }
+
+  // Send a command to the overlay: straight to OBS from the dock, or through the dock from a tablet
+  async function publish(cmd) {
+    if (TABLET) return publishViaDock(cmd);
+    if (!obsReady()) throw new Error('not-connected');
+    cmd.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const status = await new Promise(resolve => {
+      const requestId = 'r' + cmd.id;
+      obsReqs.set(requestId, resolve);
+      obsWs.send(JSON.stringify({ op: 6, d: { requestType: 'CallVendorRequest', requestId, requestData: {
+        vendorName: 'obs-browser', requestType: 'emit_event',
+        requestData: { event_name: 'otacat-cmd', event_data: cmd },
+      } } }));
+      setTimeout(() => { if (obsReqs.has(requestId)) { obsReqs.delete(requestId); resolve({ result: false, comment: 'OBS did not reply' }); } }, 3000);
+    });
+    if (!status.result) throw new Error(status.comment || 'OBS refused it');
+  }
 
   // ---------- message list ----------
   const list = $('list');
@@ -704,20 +688,22 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const m = row._msg;
     const avatar = await avatarFor(m.login);
     try {
-      await publish({ type: 'show', settings: sendLook ? style : undefined, msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), avatar } });
+      await publish({ type: 'show', settings: localStorage.getItem('style') ? style : undefined, msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), avatar } });
       liveEl?.classList.remove('live');
       liveEl = row; row.classList.add('live');
     } catch (e) {
-      toast(e.message === 'limit'
-        ? 'Relay limit reached (ntfy.sh allows about 250 messages a day per internet connection). It frees up over time.'
-        : e.message === 'unreachable'
-          ? "The relay (ntfy.sh) didn't answer. Usually that's its daily limit or this device's network - the PC dock still works directly in OBS."
-          : "Couldn't reach the overlay (" + e.message + ').');
+      toast(pinError(e));
     }
+
 
   }
 
-  $('hide').onclick = () => { publish({ type: 'hide' }).catch(e => toast(e.message === 'limit' ? 'Relay limit reached - try again shortly' : "Couldn't reach the overlay")); liveEl?.classList.remove('live'); liveEl = null; };
+  function pinError(e) {
+    if (e.message === 'not-connected') return TABLET ? 'Not linked to the OBS dock yet - is OBS open? (⚙ Setup shows why)' : 'Not connected to OBS yet - check ⚙ Setup.';
+    if (e.message === 'dock-no-obs') return "The dock got it, but the dock isn't connected to OBS - check ⚙ Setup in the dock.";
+    return "Couldn't put it on stream (" + e.message + ').';
+  }
+  $('hide').onclick = () => { publish({ type: 'hide' }).catch(e => toast(pinError(e))); liveEl?.classList.remove('live'); liveEl = null; };
   const SAMPLE = 'Testing, testing! This bubble grows as each letter types out, just like a classic 16-bit RPG. Long messages split into pages, and the next page types out after a short pause. Neat, right?';
   $('test').onclick = $('sendTest').onclick = () => {
     const row = document.createElement('div');
@@ -793,10 +779,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   let style = { ...STYLE_DEFAULTS };
   try { Object.assign(style, JSON.parse(localStorage.getItem('style') || '{}')); } catch {}
   const saveStyle = () => localStorage.setItem('style', JSON.stringify(style));
-  // Stored per device and never part of a backup: tick it on the PC dock, untick it on a tablet
-  let sendLook = localStorage.getItem('sendLook') !== 'no';
-  $('sendLook').checked = sendLook;
-  $('sendLook').onchange = () => { sendLook = $('sendLook').checked; localStorage.setItem('sendLook', sendLook ? 'yes' : 'no'); };
+
 
   // ---------- back up / restore ----------
   function exportData() {
@@ -899,7 +882,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
   }
 
-  // live preview inside the panel (no relay messages used)
+  // live preview inside the panel
   let previewTimer;
   function sendPreview(sound = false) {
     $('previewFrame').contentWindow?.postMessage({ type: 'preview', sound, settings: style,
@@ -960,6 +943,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   const SCOPES = 'moderator:manage:chat_messages moderator:manage:banned_users user:write:chat';
   const mod = {
     token: localStorage.getItem('twitchToken') || '',
+    refresh: localStorage.getItem('twitchRefresh') || '',
     clientId: localStorage.getItem('clientId') || '',
     timeout: parseInt(localStorage.getItem('timeoutLen') || '600', 10),
     me: null, broadcasterId: null,
@@ -974,8 +958,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   async function helix(path, opts = {}) {
     const headers = { 'Client-Id': mod.clientId, 'Authorization': 'Bearer ' + mod.token };
     if (opts.body) headers['Content-Type'] = 'application/json';
-    const r = await fetch('https://api.twitch.tv/helix/' + path, { ...opts, headers });
-    if (r.status === 401) { logout(false); toast('Your Twitch login expired - log in again from ⚙ Links.'); throw new Error('expired'); }
+    let r = await fetch('https://api.twitch.tv/helix/' + path, { ...opts, headers });
+    if (r.status === 401 && await refreshLogin()) { // logins last ~4 hours, then renew themselves
+      headers.Authorization = 'Bearer ' + mod.token;
+      r = await fetch('https://api.twitch.tv/helix/' + path, { ...opts, headers });
+    }
+    if (r.status === 401) { logout(false); toast('Your Twitch login expired - log in again from ⚙ Setup.'); throw new Error('expired'); }
     if (!r.ok) { let msg = 'error ' + r.status; try { msg = (await r.json()).message || msg; } catch {} throw new Error(msg); }
     return r.status === 204 ? null : r.json();
   }
@@ -998,39 +986,90 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
   async function initMod() {
     $('clientId').value = mod.clientId;
-    $('redirectUrl').value = base;
     $('timeoutLen').value = String(mod.timeout);
     if (mod.token && mod.clientId) {
       try { const r = await helix('users'); mod.me = r.data[0] || null; await loadBroadcaster(); }
       catch (e) { if (e.message !== 'expired') toast('Twitch: ' + e.message); }
     }
     renderAcct();
-    if (authNote) toast(authNote);
   }
-  function login() {
+  // Twitch "device code" login: works from a local file (no web address needed).
+  // The dock shows a short code; you enter it at twitch.tv/activate on any device.
+  const ID_URL = 'https://id.twitch.tv/oauth2/';
+  function saveTokens(j) {
+    mod.token = j.access_token; mod.refresh = j.refresh_token || mod.refresh;
+    localStorage.setItem('twitchToken', mod.token);
+    if (mod.refresh) localStorage.setItem('twitchRefresh', mod.refresh);
+  }
+  async function refreshLogin() {
+    if (!mod.refresh || !mod.clientId) return false;
+    try {
+      const r = await fetch(ID_URL + 'token', { method: 'POST', body: new URLSearchParams({ client_id: mod.clientId, grant_type: 'refresh_token', refresh_token: mod.refresh }) });
+      if (!r.ok) return false;
+      saveTokens(await r.json()); return true;
+    } catch { return false; }
+  }
+  let loginRun = 0;
+  async function login() {
     const id = $('clientId').value.trim();
     if (!/^[a-z0-9]{20,40}$/i.test(id)) {
       $('setup').classList.add('open'); $('clientId').focus();
-      return toast('Paste your Twitch Client ID first (steps under ⚙ Links).');
+      return toast('Paste your Twitch Client ID first (steps in ⚙ Setup).');
     }
     mod.clientId = id; localStorage.setItem('clientId', id);
-    const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-    localStorage.setItem('authState', state);
-    location.href = 'https://id.twitch.tv/oauth2/authorize?' + new URLSearchParams({
-      client_id: id, redirect_uri: base, response_type: 'token', scope: SCOPES, state, force_verify: 'true',
-    });
+    const run = ++loginRun, box = $('codeBox');
+    let start;
+    try {
+      const r = await fetch(ID_URL + 'device', { method: 'POST', body: new URLSearchParams({ client_id: id, scopes: SCOPES }) });
+      start = await r.json();
+      if (!r.ok) throw new Error(start.message || 'error ' + r.status);
+    } catch (e) {
+      box.style.display = '';
+      box.textContent = "Couldn't start the Twitch login: " + e.message +
+        '. Check the Client ID, and that the app\'s client type is "Public" on dev.twitch.tv.';
+      return;
+    }
+    box.style.display = '';
+    box.innerHTML = '';
+    const p1 = document.createElement('div'); p1.textContent = 'On any device, go to twitch.tv/activate and enter:';
+    const code = document.createElement('span'); code.className = 'code'; code.textContent = start.user_code;
+    const link = document.createElement('a'); link.href = start.verification_uri; link.target = '_blank'; link.rel = 'noopener';
+    link.textContent = 'Open the Twitch activation page';
+    const p2 = document.createElement('div'); p2.className = 'hint'; p2.textContent = 'Waiting for you to approve it…';
+    box.append(p1, code, link, p2);
+    let interval = (start.interval || 5) * 1000;
+    const deadline = Date.now() + (start.expires_in || 1800) * 1000;
+    while (run === loginRun && Date.now() < deadline) {
+      await new Promise(res => setTimeout(res, interval));
+      if (run !== loginRun) return;
+      try {
+        const r = await fetch(ID_URL + 'token', { method: 'POST', body: new URLSearchParams({
+          client_id: id, scopes: SCOPES, device_code: start.device_code, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' }) });
+        const j = await r.json();
+        if (r.ok && j.access_token) {
+          saveTokens(j); box.style.display = 'none';
+          await initMod(); toast('Logged in to Twitch'); return;
+        }
+        const why = String(j.message || '');
+        if (/pending/i.test(why)) continue;
+        if (/slow/i.test(why)) { interval += 5000; continue; }
+        p2.textContent = 'Login stopped: ' + (why || 'error ' + r.status) + '. Click Log in with Twitch to try again.';
+        return;
+      } catch { p2.textContent = 'Lost touch with Twitch - still trying…'; }
+    }
+    if (run === loginRun) p2.textContent = 'That code expired. Click Log in with Twitch for a new one.';
   }
   function logout(revoke = true) {
     if (revoke && mod.token && mod.clientId) {
       fetch('https://id.twitch.tv/oauth2/revoke', { method: 'POST', body: new URLSearchParams({ client_id: mod.clientId, token: mod.token }) }).catch(() => {});
     }
-    mod.token = ''; mod.me = null; mod.broadcasterId = null;
-    localStorage.removeItem('twitchToken');
+    loginRun++; mod.token = ''; mod.refresh = ''; mod.me = null; mod.broadcasterId = null;
+    localStorage.removeItem('twitchToken'); localStorage.removeItem('twitchRefresh');
     renderAcct();
   }
 
   async function modAction(kind, m, row, btn) {
-    if (!mod.me || !mod.broadcasterId) return toast('Log in to moderate (⚙ Links).');
+    if (!mod.me || !mod.broadcasterId) return toast('Log in to moderate (⚙ Setup).');
     if (kind === 'ban' && btn.dataset.armed !== '1') { // two clicks to ban
       btn.dataset.armed = '1'; btn.textContent = 'Sure?';
       setTimeout(() => { btn.dataset.armed = ''; btn.textContent = 'Ban'; }, 3000);

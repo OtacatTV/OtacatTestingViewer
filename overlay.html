@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!--
   OBS Browser Source: Width 1920, Height 1080, tick "Control audio via OBS".
-  Use the exact overlay link from the control panel (it ends in #<your secret room code>).
-  All styling is set from the control panel's Style tab and arrives with each message.
+  In OBS: Sources -> + -> Browser, tick "Local file" and pick this overlay.html.
+  Pins and styling arrive from the dock through OBS's WebSocket.
 -->
 <style>
   html, body { margin: 0; background: transparent; overflow: hidden; }
@@ -630,132 +630,16 @@
     return;
   }
 
-  // ---------------- PeerJS signalling helpers (shared with the control panel) ----------------
-  const PEER_SERVER = 'wss://0.peerjs.com/peerjs';
-  async function roomPeerId(room) { // scrambled name, so the room code itself never leaves your devices
-    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('otacat-overlay:' + room));
-    return 'otacat-' + Array.from(new Uint8Array(h).slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
-  }
-  function peerSignal(id, token, onMsg, onState = () => {}) {
-    let ws = null, hb = null, ready = false, tries = 0;
-    function open() {
-      ready = false;
-      try { ws = new WebSocket(`${PEER_SERVER}?key=peerjs&id=${encodeURIComponent(id)}&token=${encodeURIComponent(token)}&version=1.5.4`); }
-      catch { return retry(); }
-      ws.onmessage = e => {
-        let m; try { m = JSON.parse(e.data); } catch { return; }
-        if (m.type === 'OPEN') { ready = true; tries = 0; onState('open'); }
-        else if (m.type === 'ID-TAKEN' || m.type === 'ERROR') onState(m.type);
-        else onMsg(m);
-      };
-      ws.onopen = () => { clearInterval(hb); hb = setInterval(() => { try { ws.send('{"type":"HEARTBEAT"}'); } catch {} }, 5000); };
-      ws.onclose = () => { clearInterval(hb); ready = false; onState('closed'); retry(); };
-      ws.onerror = () => {};
-    }
-    function retry() { setTimeout(open, Math.min(60000, 2000 * Math.pow(2, tries++))); }
-    open();
-    return {
-      ready: () => ready && ws && ws.readyState === 1,
-      send: (type, dst, payload) => { if (!(ready && ws.readyState === 1)) return false; ws.send(JSON.stringify({ type, dst, payload })); return true; },
-    };
-  }
-
-  // Your secret room code is everything after the # in this page's URL.
-  // Commands arrive two ways: straight from the dock inside OBS (no internet needed),
-  // or through the ntfy.sh relay as a fallback. Each command has an id so it never runs twice.
-  const topic = location.hash.slice(1);
+  // Pins arrive from the dock through OBS's WebSocket: OBS turns each one into this window event.
   const seen = new Set();
-  function run(cmd) {
+  window.addEventListener('otacat-cmd', e => {
+    let cmd = e.detail;
+    if (typeof cmd === 'string') { try { cmd = JSON.parse(cmd); } catch { return; } }
     if (!cmd || typeof cmd !== 'object') return;
     if (cmd.id) { if (seen.has(cmd.id)) return; seen.add(cmd.id); if (seen.size > 200) seen.delete(seen.values().next().value); }
     if (cmd.type === 'show') { setSettings(cmd.settings); show(cmd.msg); }
     else if (cmd.type === 'hide') hide();
-  }
-  if (/^[A-Za-z0-9_-]{16,64}$/.test(topic)) {
-    try {
-      const bc = new BroadcastChannel('otacat-room-' + topic);
-      bc.onmessage = e => {
-        const cmd = e.data || {};
-        if (cmd.type === 'ping') return bc.postMessage({ type: 'pong' });
-        if (cmd.type !== 'show' && cmd.type !== 'hide') return;
-        bc.postMessage({ type: 'ack', id: cmd.id }); // tell the dock it arrived, so it skips the relay
-        run(cmd);
-      };
-    } catch {}
-    // From a tablet through OBS's WebSocket: OBS turns it into this window event
-    window.addEventListener('otacat-cmd', e => {
-      let cmd = e.detail;
-      if (typeof cmd === 'string') { try { cmd = JSON.parse(cmd); } catch { return; } }
-      if (cmd && cmd.room === topic) run(cmd);
-    });
-
-    // Wi-Fi link: a panel on another device (tablet) asks to connect, we answer once,
-    // and after that its pins come straight here over the local network.
-    // The connection request arrives through the free PeerJS matchmaking server
-    // (or the ntfy.sh relay as a backup).
-    const ICE = { iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    // PeerJS's free relay servers: used only if a direct Wi-Fi connection is blocked (firewall/router)
-    { urls: ['turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
-  ] };
-    const peers = new Map();
-    const gathered = (conn, ms = 2500) => new Promise(res => {
-      if (conn.iceGatheringState === 'complete') return res();
-      const t = setTimeout(res, ms);
-      conn.addEventListener('icegatheringstatechange', () => { if (conn.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
-    });
-    async function answerOffer(m, reply) {
-      if (!window.RTCPeerConnection || typeof m.from !== 'string' || typeof m.sdp !== 'string' || m.sdp.length > 8000) return;
-      try { peers.get(m.from)?.close(); } catch {}
-      if (peers.size > 8) { const [k, old] = peers.entries().next().value; try { old.close(); } catch {} peers.delete(k); }
-      const conn = new RTCPeerConnection(ICE);
-      peers.set(m.from, conn);
-      conn.ondatachannel = e => {
-        const ch = e.channel;
-        ch.onmessage = ev => {
-          let cmd; try { cmd = JSON.parse(ev.data); } catch { return; }
-          if (cmd.type === 'ping') { try { ch.send('{"type":"pong"}'); } catch {} return; }
-          if (cmd.type !== 'show' && cmd.type !== 'hide') return;
-          try { ch.send(JSON.stringify({ type: 'ack', id: cmd.id })); } catch {}
-          run(cmd);
-        };
-      };
-      conn.onconnectionstatechange = () => {
-        if (['failed', 'closed'].includes(conn.connectionState) && peers.get(m.from) === conn) { peers.delete(m.from); try { conn.close(); } catch {} }
-      };
-      try {
-        await conn.setRemoteDescription({ type: 'offer', sdp: m.sdp });
-        await conn.setLocalDescription(await conn.createAnswer());
-        await gathered(conn);
-        reply(conn.localDescription.sdp);
-      } catch {}
-    }
-
-    // --- PeerJS matchmaking server (wss://0.peerjs.com). Only connection details pass through it. ---
-    (async () => {
-      if (!window.WebSocket || !window.crypto?.subtle) return;
-      const id = await roomPeerId(topic);
-      let tok = localStorage.getItem('peerToken');
-      if (!tok) { tok = Math.random().toString(36).slice(2, 14); localStorage.setItem('peerToken', tok); }
-      const sig = peerSignal(id, tok, m => {
-        if (m.type === 'OFFER' && m.payload && m.payload.kind === 'otacat' && typeof m.src === 'string') {
-          answerOffer({ from: m.src, sdp: m.payload.sdp }, sdp => sig.send('ANSWER', m.src, { kind: 'otacat', sdp }));
-        }
-      });
-    })();
-
-    const es = new EventSource('https://ntfy.sh/' + topic + '/sse');
-    es.onmessage = e => {
-      try {
-        const env = JSON.parse(e.data);
-        if (env.event && env.event !== 'message') return;
-        const cmd = JSON.parse(env.message);
-        if (cmd.type === 'rtc-offer') answerOffer(cmd, sdp =>
-          fetch('https://ntfy.sh/' + topic, { method: 'POST', body: JSON.stringify({ type: 'rtc-answer', to: cmd.from, sdp }) }).catch(() => {}));
-        else run(cmd);
-      } catch {}
-    };
-  }
+  });
 
   // open overlay.html#demo in a browser for a quick look
   if (location.hash === '#demo') {
