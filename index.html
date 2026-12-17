@@ -282,8 +282,13 @@
 
   // ---------- Wi-Fi link (WebRTC data channel) ----------
   const panelId = 'p-' + Math.random().toString(36).slice(2, 10);
-  const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+  const ICE = { iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    // PeerJS's free relay servers: used only if a direct Wi-Fi connection is blocked (firewall/router)
+    { urls: ['turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+  ] };
   let pc = null, dc = null, rtcRetry = null, nextTry = 0, backoff = 5000, lastPong = 0, autoFails = 0;
+  let rtcStep = '', rtcProblem = '', linkKind = 'Wi-Fi';
   const dcWaiting = new Map();
   const rtcOpen = () => dc && dc.readyState === 'open';
   function gathered(conn, ms = 2500) { // wait until all connection routes are known (fewer relay messages)
@@ -293,7 +298,7 @@
       conn.addEventListener('icegatheringstatechange', () => { if (conn.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
     });
   }
-  function stopRtc() { clearTimeout(rtcRetry); rtcRetry = null; const c = pc, d = dc; pc = dc = null; try { d?.close(); c?.close(); } catch {} }
+  function stopRtc() { rtcStep = ''; clearTimeout(rtcRetry); rtcRetry = null; const c = pc, d = dc; pc = dc = null; try { d?.close(); c?.close(); } catch {} }
   function linkDead() { if (!pc) return; stopRtc(); updateLink(); startRtc(true); }
   async function relayPost(obj) {
     const r = await fetch('https://ntfy.sh/' + topic, { method: 'POST', body: JSON.stringify(obj) });
@@ -310,9 +315,22 @@
     stopRtc();
     const conn = pc = new RTCPeerConnection(ICE);
     const chan = dc = conn.createDataChannel('cmd');
-    chan.onopen = () => { backoff = 5000; nextTry = 0; autoFails = 0; lastPong = Date.now(); updateLink(); };
+    chan.onopen = async () => {
+      backoff = 5000; nextTry = 0; autoFails = 0; lastPong = Date.now(); rtcProblem = ''; linkKind = 'Wi-Fi';
+      try { // which route did we get? direct on the network, or through PeerJS's relay server
+        const stats = await conn.getStats(); let pair = null; const cands = {};
+        stats.forEach(r => { if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r; if (r.type === 'local-candidate') cands[r.id] = r; });
+        if (pair && cands[pair.localCandidateId]?.candidateType === 'relay') linkKind = 'relay server';
+      } catch {}
+      updateLink();
+    };
     chan.onclose = () => { if (dc === chan) linkDead(); };
-    conn.onconnectionstatechange = () => { if (pc === conn && ['failed', 'disconnected', 'closed'].includes(conn.connectionState)) linkDead(); };
+    conn.onconnectionstatechange = () => {
+      if (pc !== conn) return;
+      if (conn.connectionState === 'connecting') { rtcStep = 'Overlay answered - connecting…'; updateLink(); }
+      if (conn.connectionState === 'failed' && !rtcOpen()) rtcProblem = 'overlay answered, but the connection was blocked';
+      if (['failed', 'disconnected', 'closed'].includes(conn.connectionState)) linkDead();
+    };
     chan.onmessage = e => {
       let d; try { d = JSON.parse(e.data); } catch { return; }
       if (d.type === 'pong') lastPong = Date.now();
@@ -323,10 +341,16 @@
       await gathered(conn);
       if (pc !== conn) return;
       // ask the overlay through PeerJS first; ntfy.sh only if PeerJS can't be reached
-      if (!(await offerViaPeer(conn))) await offerViaRelay(conn);
-      updateLink('Connecting over Wi-Fi…');
+      if (await offerViaPeer(conn)) rtcStep = 'Asking the overlay (PeerJS)…';
+      else { await offerViaRelay(conn); rtcStep = 'Asking the overlay (relay)…'; }
+      updateLink();
       // no answer (overlay not open, or nothing got through): try again later
-      setTimeout(() => { if (pc === conn && !rtcOpen()) { autoFails++; linkDead(); } }, 12000);
+      setTimeout(() => {
+        if (pc !== conn || rtcOpen()) return;
+        if (!conn.currentRemoteDescription) rtcProblem = "the overlay didn't answer - refresh it in OBS";
+        else if (!rtcProblem) rtcProblem = 'overlay answered, but the connection was blocked';
+        autoFails++; linkDead();
+      }, 15000);
     } catch (e) { if (pc === conn) { autoFails++; stopRtc(); updateLink(); startRtc(true); } }
   }
 
@@ -340,7 +364,7 @@
     sig = peerSignal(myPeerId, peerToken, m => {
       if (m.src !== ovPeerId) return;
       if (m.type === 'ANSWER' && m.payload && m.payload.kind === 'otacat' && pc && !pc.currentRemoteDescription) {
-        pc.setRemoteDescription({ type: 'answer', sdp: m.payload.sdp }).catch(() => {});
+        pc.setRemoteDescription({ type: 'answer', sdp: m.payload.sdp }).then(() => { rtcStep = 'Overlay answered - connecting…'; updateLink(); }).catch(() => {});
       }
       // overlay isn't on PeerJS right now: fall back to the relay for this attempt
       if (m.type === 'EXPIRE' && pc && !pc.currentRemoteDescription) offerViaRelay(pc).catch(() => {});
@@ -393,8 +417,10 @@
   function updateLink(note) {
     let ok = relayUp, text = relayUp ? 'Relay connected' : 'Relay reconnecting…';
     if (!relayUp && autoFails > 0) text = "Can't find the overlay - is OBS open?";
+    if (rtcProblem) text += ' · Direct link: ' + rtcProblem;
+    if (pc && !rtcOpen() && rtcStep) text = rtcStep;
     if (note) text = note;
-    if (rtcOpen()) { ok = true; text = 'Linked to overlay over Wi-Fi'; }
+    if (rtcOpen()) { ok = true; text = linkKind === 'Wi-Fi' ? 'Linked to overlay over Wi-Fi' : 'Linked to overlay (via PeerJS relay server)'; }
     if (directOk) { ok = true; text = 'Overlay linked directly in OBS'; }
     $('ovDot').classList.toggle('on', ok); $('ovStatus').textContent = text;
   }
@@ -410,7 +436,7 @@
       if (env.event && env.event !== 'message') return;
       const m = JSON.parse(env.message);
       if (m.type === 'rtc-answer' && m.to === panelId && pc && !pc.currentRemoteDescription) {
-        pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).catch(() => {});
+        pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).then(() => { rtcStep = 'Overlay answered - connecting…'; updateLink(); }).catch(() => {});
       }
     } catch {}
   };
