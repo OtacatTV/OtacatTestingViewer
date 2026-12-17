@@ -228,6 +228,36 @@
   });
   $('setupToggle').onclick = () => $('setup').classList.toggle('open');
 
+  // ---------------- PeerJS signalling helpers (same as in overlay.html) ----------------
+  const PEER_SERVER = 'wss://0.peerjs.com/peerjs';
+  async function roomPeerId(room) { // scrambled name, so the room code itself never leaves your devices
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('otacat-overlay:' + room));
+    return 'otacat-' + Array.from(new Uint8Array(h).slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
+  }
+  function peerSignal(id, token, onMsg, onState = () => {}) {
+    let ws = null, hb = null, ready = false, tries = 0;
+    function open() {
+      ready = false;
+      try { ws = new WebSocket(`${PEER_SERVER}?key=peerjs&id=${encodeURIComponent(id)}&token=${encodeURIComponent(token)}&version=1.5.4`); }
+      catch { return retry(); }
+      ws.onmessage = e => {
+        let m; try { m = JSON.parse(e.data); } catch { return; }
+        if (m.type === 'OPEN') { ready = true; tries = 0; onState('open'); }
+        else if (m.type === 'ID-TAKEN' || m.type === 'ERROR') onState(m.type);
+        else onMsg(m);
+      };
+      ws.onopen = () => { clearInterval(hb); hb = setInterval(() => { try { ws.send('{"type":"HEARTBEAT"}'); } catch {} }, 5000); };
+      ws.onclose = () => { clearInterval(hb); ready = false; onState('closed'); retry(); };
+      ws.onerror = () => {};
+    }
+    function retry() { setTimeout(open, Math.min(60000, 2000 * Math.pow(2, tries++))); }
+    open();
+    return {
+      ready: () => ready && ws && ws.readyState === 1,
+      send: (type, dst, payload) => { if (!(ready && ws.readyState === 1)) return false; ws.send(JSON.stringify({ type, dst, payload })); return true; },
+    };
+  }
+
   // How messages reach the overlay, fastest first:
   //  1. Inside OBS: straight to the overlay (BroadcastChannel). No internet, no limits.
   //  2. Another device (tablet, laptop): a direct Wi-Fi link to the overlay (WebRTC).
@@ -292,11 +322,39 @@
       await conn.setLocalDescription(await conn.createOffer());
       await gathered(conn);
       if (pc !== conn) return;
-      await relayPost({ type: 'rtc-offer', from: panelId, sdp: conn.localDescription.sdp });
+      // ask the overlay through PeerJS first; ntfy.sh only if PeerJS can't be reached
+      if (!(await offerViaPeer(conn))) await offerViaRelay(conn);
       updateLink('Connecting over Wi-Fi…');
-      // no answer (overlay not open, or the relay is out of messages): try again later
-      setTimeout(() => { if (pc === conn && !rtcOpen()) { autoFails++; linkDead(); } }, 10000);
+      // no answer (overlay not open, or nothing got through): try again later
+      setTimeout(() => { if (pc === conn && !rtcOpen()) { autoFails++; linkDead(); } }, 12000);
     } catch (e) { if (pc === conn) { autoFails++; stopRtc(); updateLink(); startRtc(true); } }
+  }
+
+  // --- PeerJS matchmaking (free server; only connection details pass through it) ---
+  let sig = null, ovPeerId = null;
+  const peerToken = Math.random().toString(36).slice(2, 14);
+  const myPeerId = 'otacat-p-' + Math.random().toString(36).slice(2, 12);
+  async function ensureSig() {
+    if (sig || !window.WebSocket || !window.crypto?.subtle) return sig;
+    ovPeerId = await roomPeerId(topic);
+    sig = peerSignal(myPeerId, peerToken, m => {
+      if (m.src !== ovPeerId) return;
+      if (m.type === 'ANSWER' && m.payload && m.payload.kind === 'otacat' && pc && !pc.currentRemoteDescription) {
+        pc.setRemoteDescription({ type: 'answer', sdp: m.payload.sdp }).catch(() => {});
+      }
+      // overlay isn't on PeerJS right now: fall back to the relay for this attempt
+      if (m.type === 'EXPIRE' && pc && !pc.currentRemoteDescription) offerViaRelay(pc).catch(() => {});
+    });
+    return sig;
+  }
+  async function offerViaPeer(conn) {
+    const s = await ensureSig(); if (!s) return false;
+    for (let i = 0; i < 25 && !s.ready(); i++) await new Promise(r => setTimeout(r, 200)); // up to 5s to connect
+    if (pc !== conn || !s.ready()) return false;
+    return s.send('OFFER', ovPeerId, { kind: 'otacat', sdp: conn.localDescription.sdp });
+  }
+  async function offerViaRelay(conn) {
+    await relayPost({ type: 'rtc-offer', from: panelId, sdp: conn.localDescription.sdp });
   }
   // Heartbeat: notice quickly when the overlay was refreshed or OBS closed
   setInterval(() => {
@@ -334,6 +392,7 @@
   let relayUp = false;
   function updateLink(note) {
     let ok = relayUp, text = relayUp ? 'Relay connected' : 'Relay reconnecting…';
+    if (!relayUp && autoFails > 0) text = "Can't find the overlay - is OBS open?";
     if (note) text = note;
     if (rtcOpen()) { ok = true; text = 'Linked to overlay over Wi-Fi'; }
     if (directOk) { ok = true; text = 'Overlay linked directly in OBS'; }
@@ -341,12 +400,9 @@
   }
   function relayStatus(ok) { relayUp = ok; updateLink(); }
   const relay = new EventSource('https://ntfy.sh/' + topic + '/sse');
-  let firstOpen = true;
-  relay.onopen = () => {
-    relayStatus(true);
-    // Not inside OBS? Once we can hear the relay's reply, set up the Wi-Fi link.
-    if (firstOpen) { firstOpen = false; setTimeout(() => { if (!directOk) startRtc(); }, 1500); }
-  };
+  relay.onopen = () => relayStatus(true);
+  // Not inside OBS? After a moment, set up the Wi-Fi link (works even if the relay is down)
+  setTimeout(() => { if (!directOk) startRtc(); }, 1500);
   relay.onerror = () => relayStatus(false);
   relay.onmessage = e => {
     try {
