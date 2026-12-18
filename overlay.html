@@ -506,11 +506,14 @@
     win.className = win.className.replace(/\b(opening|closing|done|hidden-content|show)\b/g, '').trim();
     win.classList.add('show', 'hidden-content', 'opening');
     openSfx();
-    win.addEventListener('animationend', () => {
-      if (my !== token) return;
+    let opened = false;
+    const afterOpen = () => {
+      if (opened || my !== token) return; opened = true;
       win.classList.remove('hidden-content', 'opening');
       type(msg.text || '', my);
-    }, { once: true });
+    };
+    win.addEventListener('animationend', afterOpen, { once: true });
+    later(afterOpen, OPEN_MS + 60); // in case the animation event comes late: keeps the timing exact
   }
 
   // Split wrapped lines into pages by line count and/or character count
@@ -563,8 +566,14 @@
         }
         renderLines(textCv, visible, S.textColor, S.size);
         if (ch && !/\s/.test(ch)) blip(ch);
-        later(step, /[.!?]/.test(ch) ? speed * 5 : /[,;:]/.test(ch) ? speed * 3 : speed);
+        // keep to the clock: drawing time does not add up, so the speed is exactly what Style says
+        // (and the dock can tell how long the bubble stays up)
+        due += /[.!?]/.test(ch) ? speed * 5 : /[,;:]/.test(ch) ? speed * 3 : speed;
+        const now = performance.now();
+        if (due < now - 250) due = now; // fell far behind (page was paused): don't rush to catch up
+        later(step, Math.max(0, due - now));
       };
+      let due = performance.now();
       step();
     };
 
@@ -603,12 +612,15 @@
     win.classList.remove('opening', 'done');
     win.classList.add('closing');
     closeSfx();
-    win.addEventListener('animationend', () => {
-      if (my !== token) return;
+    let closed = false;
+    const afterClose = () => {
+      if (closed || my !== token || state !== 'closing') return; closed = true;
       win.classList.remove('show', 'closing');
       state = 'idle';
       if (pending) { const m = pending; pending = null; open(m); }
-    }, { once: true });
+    };
+    win.addEventListener('animationend', afterClose, { once: true });
+    later(afterClose, CLOSE_MS + 60);
   }
 
   function show(msg) {
@@ -619,6 +631,32 @@
   function hide() { pending = null; if (state === 'typing' || state === 'holding') close(); }
   function restart(msg) { // preview: jump straight to the new look
     clearTimers(); pending = null; state = 'idle'; open(msg);
+  }
+
+  // ---------------- timing (for the dock) ----------------
+  // The dock loads a hidden overlay.html#shadow and asks how long a message will stay on screen, so it can
+  // keep OBS filters/sources switched on for exactly that long. Same settings, fonts and wrapping as here.
+  const OPEN_MS = 420, CLOSE_MS = 360; // must match .win.opening / .win.closing above
+  async function timing(msg) {
+    const t0 = performance.now();
+    await Promise.all([loadFont(S.font), S.nameFont ? loadFont(S.nameFont) : null]);
+    await drawPortrait(msg.avatar);
+    const loadMs = performance.now() - t0;
+    const pages = paginate(wrap(msg.text || '', S.size, S.maxw).map(l => Array.from(l)));
+    const speed = 1000 / S.cps;
+    let typeMs = (pages.length - 1) * S.pageDelay * 1000;
+    for (const p of pages) for (const l of p) for (const ch of l) typeMs += /[.!?]/.test(ch) ? speed * 5 : /[,;:]/.test(ch) ? speed * 3 : speed;
+    return { loadMs, openMs: OPEN_MS, typeMs, holdMs: S.hold > 0 ? S.hold * 1000 : -1, closeMs: CLOSE_MS };
+  }
+  if (location.hash === '#shadow') {
+    window.addEventListener('message', async e => {
+      const d = e.data || {};
+      if (d.type !== 'timing') return;
+      if (d.settings) setSettings(d.settings); // stays in step with the real overlay's saved look
+      const t = await timing(d.msg || {});
+      e.source?.postMessage({ type: 'timing', id: d.id, ...t }, '*');
+    });
+    return;
   }
 
   // ---------------- inputs ----------------
