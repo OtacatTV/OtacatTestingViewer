@@ -27,6 +27,7 @@
   .msg .who { font-weight: 700; margin-right: 6px; }
   .msg .time { color: var(--muted); font-size: 11px; margin-left: 4px; }
   .msg .txt { overflow-wrap: anywhere; }
+  .msg .txt img.emote { height: 1.9em; max-width: 7em; vertical-align: middle; margin: -0.3em 1px; object-fit: contain; }
   .empty { color: var(--muted); text-align: center; padding: 40px 10px; }
   .hint { font-size: 12px; color: var(--muted); }
   #setup { display: none; padding: 10px; background: #12142a; border-bottom: 1px solid var(--line); }
@@ -883,7 +884,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     who.textContent = m.name; who.style.color = m.color || '#9fa8ff';
     const time = document.createElement('span'); time.className = 'time';
     time.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    const txt = document.createElement('div'); txt.className = 'txt'; txt.textContent = m.text;
+    const txt = document.createElement('div'); txt.className = 'txt';
+    if (m.parts) m.parts.forEach(p => {
+      if (typeof p === 'string') return txt.append(p);
+      const im = document.createElement('img'); im.className = 'emote'; im.src = p.e; im.alt = p.n; im.title = p.n; im.draggable = false;
+      im.onerror = () => im.replaceWith(p.n);
+      txt.append(im);
+    });
+    else txt.textContent = m.text;
     body.append(who, time, txt);
     row.appendChild(body);
     const tools = document.createElement('div'); tools.className = 'modbtns';
@@ -910,7 +918,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const m = row._msg;
     const avatar = await avatarFor(m.login);
     try {
-      await publish({ type: 'show', settings: localStorage.getItem('style') ? style : undefined, msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), avatar } });
+      await publish({ type: 'show', settings: localStorage.getItem('style') ? style : undefined, msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), parts: m.parts || undefined, avatar } });
       liveEl?.classList.remove('live');
       liveEl = row; row.classList.add('live');
     } catch (e) {
@@ -929,7 +937,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   const SAMPLE = 'Testing, testing! This bubble grows as each letter types out, just like a classic 16-bit RPG. Long messages split into pages, and the next page types out after a short pause. Neat, right?';
   $('test').onclick = $('sendTest').onclick = () => {
     const row = document.createElement('div');
-    row._msg = { name: 'Otacat', login: channel, color: '#9146ff', text: SAMPLE };
+    const text = SAMPLE + ' Kappa';
+    row._msg = { name: 'Otacat', login: channel, color: '#9146ff', text, parts: emoteParts(text, `25:${Array.from(SAMPLE).length + 1}-${Array.from(SAMPLE).length + 5}`) };
     highlight(row);
   };
 
@@ -1419,6 +1428,70 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
   $('filter').addEventListener('input', () => [...list.querySelectorAll('.msg')].forEach(applyFilter));
 
+  // ---------- emotes: Twitch (marked in each chat message) + BetterTTV, FrankerFaceZ and 7TV ----------
+  let emoteMap = new Map(), emoteRoom = null;
+  let emoteGlobal = { ffz: [], bttv: [], stv: [] }, emoteChan = { ffz: [], bttv: [], stv: [] };
+  const getJson = url => fetch(url).then(r => r.ok ? r.json() : null).catch(() => null);
+  const ratioOf = (w, h) => w > 0 && h > 0 ? Math.round(w / h * 100) / 100 : 0; // width ÷ height when the service tells us (0 = unknown)
+  const bttvList = arr => (arr || []).filter(e => e && e.id && e.code).map(e => [e.code, `https://cdn.betterttv.net/emote/${e.id}/2x`, ratioOf(e.width, e.height)]);
+  const ffzList = sets => Object.values(sets || {}).flatMap(st => (st && st.emoticons) || []).filter(e => e && e.name && e.urls).map(e => [e.name, (e.animated && (e.animated['2'] || e.animated['1'])) || e.urls['2'] || e.urls['1'], ratioOf(e.width, e.height)]); // animated version if it has one
+  const stvList = set => ((set && set.emotes) || []).filter(e => e && e.name && e.data && e.data.host && e.data.host.url).map(e => { const f = (e.data.host.files || [])[0] || {}; return [e.name, 'https:' + e.data.host.url + '/2x.webp', ratioOf(f.width, f.height)]; });
+  function rebuildEmotes() { // later lists win: channel beats global, 7TV beats BTTV beats FFZ
+    const m = new Map();
+    for (const src of [emoteGlobal.ffz, emoteGlobal.bttv, emoteGlobal.stv, emoteChan.ffz, emoteChan.bttv, emoteChan.stv])
+      for (const [name, url, r] of src) if (/^https:\/\//.test(url || '')) m.set(name, { url, r });
+    emoteMap = m;
+  }
+  async function loadGlobalEmotes() {
+    const [b, f, t] = await Promise.all([getJson('https://api.betterttv.net/3/cached/emotes/global'),
+      getJson('https://api.frankerfacez.com/v1/set/global'), getJson('https://7tv.io/v3/emote-sets/global')]);
+    emoteGlobal = { bttv: bttvList(b), ffz: f ? ffzList((f.default_sets || []).map(id => f.sets && f.sets[id])) : [], stv: stvList(t) };
+    rebuildEmotes();
+  }
+  async function loadChannelEmotes(roomId) {
+    if (!roomId || roomId === emoteRoom) return;
+    emoteRoom = roomId;
+    const [b, f, t] = await Promise.all([getJson(`https://api.betterttv.net/3/cached/users/twitch/${roomId}`),
+      getJson(`https://api.frankerfacez.com/v1/room/id/${roomId}`), getJson(`https://7tv.io/v3/users/twitch/${roomId}`)]);
+    if (emoteRoom !== roomId) return; // switched channel meanwhile
+    emoteChan = { bttv: b ? bttvList([...(b.channelEmotes || []), ...(b.sharedEmotes || [])]) : [], ffz: f ? ffzList(f.sets) : [], stv: stvList(t && t.emote_set) };
+    rebuildEmotes();
+  }
+  loadGlobalEmotes();
+  // Split a message into text and emotes: ['hi ', {e: url, n: 'Kappa'}, ...] (null if it has none)
+  function emoteParts(text, twitchTag) {
+    const chars = Array.from(text), ranges = [];
+    for (const grp of (twitchTag || '').split('/')) { // "25:0-4,12-16/1902:6-10" (positions count characters)
+      const [id, pos] = grp.split(':');
+      if (!/^[\w-]+$/.test(id || '') || !pos) continue;
+      for (const r of pos.split(',')) {
+        const [a, b] = r.split('-').map(Number);
+        if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b >= a && b < chars.length && !/\s/.test(chars.slice(a, b + 1).join(''))) // only whole words, in case positions are off
+          ranges.push([a, b, `https://static-cdn.jtvnw.net/emoticons/v2/${id}/default/dark/2.0`]);
+      }
+    }
+    ranges.sort((x, y) => x[0] - y[0]);
+    const parts = [];
+    const addText = str => { // BTTV / FFZ / 7TV emotes are whole words
+      for (const tok of str.split(/( +)/)) {
+        if (!tok) continue;
+        const em = tok.trim() && emoteMap.get(tok);
+        if (em) parts.push(em.r ? { e: em.url, n: tok, r: em.r } : { e: em.url, n: tok });
+        else if (typeof parts[parts.length - 1] === 'string') parts[parts.length - 1] += tok;
+        else parts.push(tok);
+      }
+    };
+    let i = 0;
+    for (const [a, b, url] of ranges) {
+      if (a < i) continue;
+      addText(chars.slice(i, a).join(''));
+      parts.push({ e: url, n: chars.slice(a, b + 1).join('') });
+      i = b + 1;
+    }
+    addText(chars.slice(i).join(''));
+    return parts.some(p => typeof p !== 'string') ? parts : null;
+  }
+
   // ---------- Twitch chat (anonymous, read-only - no login needed) ----------
   const unescapeTag = v => v.replace(/\\(.)/g, (_, c) => ({ s: ' ', ':': ';', '\\': '\\', r: '\r', n: '\n' }[c] ?? c));
   function parse(line) {
@@ -1452,13 +1525,16 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     sock.onmessage = ev => ev.data.split('\r\n').filter(Boolean).forEach(line => {
       if (line.startsWith('PING')) return sock.send('PONG :tmi.twitch.tv');
       const p = parse(line);
+      if (p.command === 'ROOMSTATE') loadChannelEmotes(p.tags['room-id']);
       if (p.command === 'JOIN') { retry = 1000; $('chatDot').classList.add('on'); $('chatStatus').textContent = `Reading #${channel}`; }
       else if (p.command === 'PRIVMSG') {
         let text = p.trailing;
         const action = text.match(/^\x01ACTION (.*)\x01$/);
         if (action) text = action[1];
         const login = p.prefix.split('!')[0];
-        addMessage({ id: p.tags.id, userId: p.tags['user-id'], login, name: p.tags['display-name'] || login, color: p.tags.color, text });
+        loadChannelEmotes(p.tags['room-id']);
+        const parts = emoteParts(text, p.tags.emotes);
+        addMessage({ id: p.tags.id, userId: p.tags['user-id'], login, name: p.tags['display-name'] || login, color: p.tags.color, text, parts });
       }
       else if (p.command === 'CLEARMSG') { // a mod deleted a message
         list.querySelector(`.msg[data-id="${CSS.escape(p.tags['target-msg-id'] || '')}"]`)?.remove();
@@ -1478,6 +1554,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
   $('channel').addEventListener('change', () => {
     channel = $('channel').value.trim().toLowerCase().replace(/^#/, '') || 'otacat';
+    emoteRoom = null; emoteChan = { ffz: [], bttv: [], stv: [] }; rebuildEmotes(); // the new channel's emotes load once chat joins
     localStorage.setItem('channel', channel);
     loadBroadcaster().then(renderAcct);
     list.innerHTML = '<div class="empty" id="empty">Waiting for chat messages…</div>';

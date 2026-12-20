@@ -38,7 +38,9 @@
   .win.name-inside .tab { display: none; }
   .win.name-tab .inside-name { display: none; }
   canvas.txt { display: block; image-rendering: pixelated; }
-  .textwrap { min-width: 0; min-height: 0; }
+  .textwrap { min-width: 0; min-height: 0; position: relative; }
+  .emolayer { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .emolayer img { position: absolute; object-fit: contain; }
   .portrait { flex: none; width: var(--portrait); height: var(--portrait); box-sizing: border-box; overflow: hidden; }
   .win.no-portrait .portrait { display: none; }
   .portrait canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
@@ -297,6 +299,71 @@
     return fontLoads.get(name);
   }
 
+  // ---------------- emotes ----------------
+  // Twitch / BTTV / FFZ / 7TV emotes arrive as msg.parts. Each one rides through wrapping, paging and
+  // typing as a single private-use character (U+E000 + n). It's measured as a box and drawn as a real
+  // <img> on top of the text, so animated emotes keep moving and stay sharp.
+  const EMOTE_OK = /^https:\/\/(static-cdn\.jtvnw\.net|cdn\.betterttv\.net|cdn\.frankerfacez\.com|cdn\.7tv\.app)\/[\w\/.\-]+$/;
+  const EMO0 = 0xE000;
+  let emos = []; // this message's emotes: { url, name, ratio, img, broken }
+  const emoIndex = ch => { const c = ch.charCodeAt(0) - EMO0; return c >= 0 && c < emos.length ? c : -1; };
+  const emoH = fs => Math.max(4, Math.min(Math.round(fs * S.lineHeight), Math.round(fs * 1.75))); // in low-res pixels
+  const emoW = (e, fs) => Math.round(emoH(fs) * e.ratio) + 2;
+  function msgText(msg) { // the message text with emotes swapped for placeholders (fills emos)
+    emos = [];
+    if (!Array.isArray(msg.parts)) return String(msg.text || '');
+    let out = '';
+    for (const p of msg.parts.slice(0, 400)) {
+      if (typeof p === 'string') out += p.replace(/[\uE000-\uF8FF]/g, '');
+      else if (p && typeof p.e === 'string' && EMOTE_OK.test(p.e) && emos.length < 150) {
+        out += String.fromCharCode(EMO0 + emos.length);
+        const r = Number(p.r); // shape from the dock, so a slow emote still gets the right space
+        emos.push({ url: p.e, name: String(p.n || '').slice(0, 60), ratio: r > 0 ? Math.min(4, Math.max(0.25, r)) : 1 });
+      } else if (p && p.n) out += String(p.n);
+    }
+    return out.slice(0, 700);
+  }
+  async function prepMsg(msg) { // load the emote pictures (to know their shapes); broken ones become their name
+    let text = msgText(msg);
+    const mine = emos;
+    await Promise.all(mine.map(e => new Promise(res => {
+      const img = new Image(); img.alt = e.name; img.decoding = 'async';
+      let done = false;
+      const finish = () => { if (!done) { done = true; res(); } };
+      // Still loading after 3 s (big animated ones from a slow server)? Keep its space and let it pop in when it arrives.
+      setTimeout(() => { if (!done && img.naturalWidth && img.naturalHeight) e.ratio = Math.min(4, Math.max(0.25, img.naturalWidth / img.naturalHeight)); finish(); }, 3000);
+      img.onload = () => { if (!done && img.naturalWidth && img.naturalHeight) e.ratio = Math.min(4, Math.max(0.25, img.naturalWidth / img.naturalHeight)); finish(); };
+      img.onerror = () => { if (!done) e.broken = true; else img.style.visibility = 'hidden'; finish(); }; // failed late: leave a blank gap
+      img.src = e.url; e.img = img;
+    })));
+    mine.forEach((e, i) => { if (e.broken) text = text.split(String.fromCharCode(EMO0 + i)).join(e.name); });
+    return text;
+  }
+  // width of a line in low-res pixels, emotes included (meas.font must already be set)
+  function lineW(str, fs) {
+    if (!emos.length) return meas.measureText(str).width;
+    let w = 0, run = '';
+    for (const ch of str) {
+      const i = emoIndex(ch);
+      if (i < 0) { run += ch; continue; }
+      if (run) { w += meas.measureText(run).width; run = ''; }
+      w += emoW(emos[i], fs);
+    }
+    return w + (run ? meas.measureText(run).width : 0);
+  }
+  let emoLayer = null;
+  function placeEmotes(boxes, k) {
+    if (!emoLayer) { emoLayer = document.createElement('div'); emoLayer.className = 'emolayer'; document.getElementById('textwrap').append(emoLayer); }
+    const keep = new Set();
+    for (const b of boxes) {
+      const e = emos[b.i]; if (!e || !e.img || e.broken) continue;
+      keep.add(e.img);
+      if (e.img.parentNode !== emoLayer) emoLayer.append(e.img);
+      Object.assign(e.img.style, { left: b.x * k + 'px', top: b.y * k + 'px', width: b.w * k + 'px', height: b.h * k + 'px' });
+    }
+    for (const im of [...emoLayer.children]) if (!keep.has(im)) im.remove();
+  }
+
   // ---------------- chunky pixel text renderer ----------------
   // Text is drawn small (size ÷ chunkiness), snapped to hard pixels, then blown up
   // with nearest-neighbour scaling - that's what gives the low-res retro look.
@@ -308,13 +375,30 @@
     const fam = opt.font || S.font, lhf = opt.lineHeight || S.lineHeight;
     const k = S.chunk, fs = lowSize(displayPx), lh = Math.round(fs * lhf);
     const sh = (opt.shadow ?? S.shadow) ? (k > 1 ? 1 : 2) : 0;
+    const withEmotes = cv === textCv;
     meas.font = fontStr(fs, fam);
-    const maxW = Math.max(0, ...lines.map(l => meas.measureText(l).width));
+    const maxW = Math.max(0, ...lines.map(l => withEmotes ? lineW(l, fs) : meas.measureText(l).width));
     const W = Math.ceil(maxW) + sh + 2, H = Math.max(lines.length, minLines) * lh + sh;
     const low = document.createElement('canvas'); low.width = W; low.height = H;
     const c = low.getContext('2d');
     c.font = fontStr(fs, fam); c.fillStyle = color; c.textBaseline = 'middle';
-    lines.forEach((l, i) => c.fillText(l, 1, Math.round(i * lh + lh / 2)));
+    const boxes = [];
+    lines.forEach((l, i) => {
+      const y = Math.round(i * lh + lh / 2);
+      if (!withEmotes || !emos.length) return c.fillText(l, 1, y);
+      let x = 1, run = '';
+      const flush = () => { if (run) { c.fillText(run, x, y); x += c.measureText(run).width; run = ''; } };
+      for (const ch of l) {
+        const ei = emoIndex(ch);
+        if (ei < 0) { run += ch; continue; }
+        flush();
+        const h = emoH(fs), w = emoW(emos[ei], fs);
+        boxes.push({ i: ei, x: x + 1, y: Math.round(i * lh + (lh - h) / 2), w: w - 2, h });
+        x += w;
+      }
+      flush();
+    });
+    if (withEmotes) placeEmotes(boxes, k);
     if (k > 1) { // snap anti-aliased edges to solid pixels
       const d = c.getImageData(0, 0, W, H), p = d.data;
       for (let i = 3; i < p.length; i += 4) p[i] = p[i] >= 80 ? 255 : 0;
@@ -336,9 +420,10 @@
   }
 
   function wrap(text, displayPx, maxDisplayW) {
-    meas.font = fontStr(lowSize(displayPx));
+    const fs = lowSize(displayPx);
+    meas.font = fontStr(fs);
     const maxW = maxDisplayW / S.chunk;
-    const fits = s => meas.measureText(s).width <= maxW;
+    const fits = s => lineW(s, fs) <= maxW;
     const lines = [];
     for (const para of text.split('\n')) {
       let line = '';
@@ -493,8 +578,9 @@
     state = 'opening';
     clearTimers();
     applyStyle();
-    await Promise.all([loadFont(S.font), S.nameFont ? loadFont(S.nameFont) : null]);
-    await drawPortrait(msg.avatar);
+    const [, , text] = await Promise.all([
+      Promise.all([loadFont(S.font), S.nameFont ? loadFont(S.nameFont) : null]),
+      drawPortrait(msg.avatar), prepMsg(msg)]);
     if (my !== token) return;
     const name = msg.name || msg.login || '???';
     const nc = nameColorFor(msg);
@@ -510,7 +596,7 @@
     const afterOpen = () => {
       if (opened || my !== token) return; opened = true;
       win.classList.remove('hidden-content', 'opening');
-      type(msg.text || '', my);
+      type(text, my);
     };
     win.addEventListener('animationend', afterOpen, { once: true });
     later(afterOpen, OPEN_MS + 60); // in case the animation event comes late: keeps the timing exact
@@ -536,7 +622,7 @@
     // width of the widest line in the whole message - the box jumps to this once text wraps
     meas.font = fontStr(lowSize(S.size));
     const sh = S.shadow ? (S.chunk > 1 ? 1 : 2) : 0;
-    const fullWidth = (Math.ceil(Math.max(0, ...wrapped.map(l => meas.measureText(l).width))) + sh + 2) * S.chunk;
+    const fullWidth = (Math.ceil(Math.max(0, ...wrapped.map(l => lineW(l, lowSize(S.size))))) + sh + 2) * S.chunk;
     let widened = false;
     const speed = 1000 / S.cps;
     let pg = 0, total = 0;
@@ -639,10 +725,11 @@
   const OPEN_MS = 420, CLOSE_MS = 360; // must match .win.opening / .win.closing above
   async function timing(msg) {
     const t0 = performance.now();
-    await Promise.all([loadFont(S.font), S.nameFont ? loadFont(S.nameFont) : null]);
-    await drawPortrait(msg.avatar);
+    const [, , text] = await Promise.all([
+      Promise.all([loadFont(S.font), S.nameFont ? loadFont(S.nameFont) : null]),
+      drawPortrait(msg.avatar), prepMsg(msg)]);
     const loadMs = performance.now() - t0;
-    const pages = paginate(wrap(msg.text || '', S.size, S.maxw).map(l => Array.from(l)));
+    const pages = paginate(wrap(text, S.size, S.maxw).map(l => Array.from(l)));
     const speed = 1000 / S.cps;
     let typeMs = (pages.length - 1) * S.pageDelay * 1000;
     for (const p of pages) for (const l of p) for (const ch of l) typeMs += /[.!?]/.test(ch) ? speed * 5 : /[,;:]/.test(ch) ? speed * 3 : speed;
