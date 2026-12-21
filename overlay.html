@@ -462,7 +462,10 @@
     const sh = S.shadow ? (k > 1 ? 1 : 2) : 0, amp = Math.max(2, Math.round(fs * 0.4)); // amp = hop height (room left on top)
     const bg = boxBg(), cols = [S.textColor, readableOn(RICH_COLORS[0], bg), readableOn(RICH_COLORS[1], bg)];
     meas.font = fontStr(fs);
-    const W = Math.ceil(Math.max(0, ...lines.map(l => meas.measureText(l).width))) + sh + 2;
+    // first line of the message stays on the left; lines after it (2, 3, later pages) are centred
+    const centred = li => (rich.pg || 0) > 0 || li > 0, wrapsNow = lines.length > 1 || (rich.pg || 0) > 0;
+    const textW = Math.ceil(Math.max(0, ...lines.map(l => meas.measureText(l).width), wrapsNow ? rich.fullW || 0 : 0));
+    const W = textW + sh + 2;
     const H = Math.max(lines.length, 1) * lh + sh + amp;
     const low = document.createElement('canvas'); low.width = W; low.height = H;
     const c = low.getContext('2d');
@@ -472,11 +475,13 @@
     lines.forEach((l, li) => {
       const chars = Array.from(l), st = rich.styleOf.get(rich.lines[li]) || [];
       const y = amp + Math.round(li * lh + lh / 2);
+      const full = (rich.lines[li] || chars).join(''); // centre on the whole line, so it does not slide while typing
+      const x0 = 1 + (centred(li) ? Math.floor((textW - meas.measureText(full).width) / 2) : 0);
       chars.forEach((ch, j) => {
         const style = st[j] || 0;
         const off = style ? Math.round(amp * Math.abs(Math.sin(ph - g * 0.55))) : 0; // highlighted letters hop in a wave
         c.fillStyle = cols[style];
-        c.fillText(ch, 1 + c.measureText(chars.slice(0, j).join('')).width, y - off);
+        c.fillText(ch, x0 + c.measureText(chars.slice(0, j).join('')).width, y - off);
         g++;
       });
     });
@@ -697,6 +702,9 @@
       const orig = Array.from(str), styleAt = p => { for (const [a, b, st] of rich.hl) if (p >= a && p < b) return st; return 0; };
       let pos = 0;
       for (const a of arrs) rich.styleOf.set(a, a.map(ch => { while (pos < orig.length && orig[pos] !== ch) pos++; return styleAt(pos++); }));
+      meas.font = fontStr(lowSize(S.size)); // widest line of the whole message: wrapped lines centre inside it
+      rich.fullW = Math.ceil(Math.max(0, ...wrapped.map(l => meas.measureText(l).width)));
+      rich.pg = 0;
     }
     const pages = paginate(arrs);
     // width of the widest line in the whole message - the box jumps to this once text wraps
@@ -755,7 +763,7 @@
         win.classList.remove('done');
         tone(S.pitch * 1.5, 0, 0.05, S.vol * 0.7);
         pg++;
-        if (rich) { rich.visible = []; drawRich(); } else renderLines(textCv, [], S.textColor, S.size);
+        if (rich) { rich.pg = pg; rich.visible = []; drawRich(); } else renderLines(textCv, [], S.textColor, S.size);
         typePage();
       }, S.pageDelay * 1000);
     };
@@ -800,8 +808,13 @@
     const lu = msg.levelUp, len = x => Array.from(x).length;
     const who = String(lu.who || msg.name || '').slice(0, 40), what = String(lu.what || '').slice(0, 80);
     const mid = typeof lu.mid === 'string' ? lu.mid.slice(0, 40) : ' has leveled up! '; // follows: "<who> joined the party!"
+    const pre = typeof lu.pre === 'string' ? lu.pre.slice(0, 60) : ''; // plain words before the name (follows)
     let text = String(lu.text || '').slice(0, 200), hl = [];
-    if (who && what) { text = who + mid + what; hl = [[0, len(who), 1], [len(text) - len(what), len(text), 2]]; }
+    if (who && (what || pre)) { // only the name (gold) and the achievement (green, if any) hop; the rest stays still
+      text = pre + who + mid + what;
+      hl = [[len(pre), len(pre) + len(who), 1]];
+      if (what) hl.push([len(text) - len(what), len(text), 2]);
+    }
     else if (who && text.startsWith(who)) hl = [[0, len(who), 1]];
     const first = { name: msg.name, login: msg.login, color: msg.color, avatar: '', text, lvl: true, hl, autoHold: msg.autoHold };
     const said = String(msg.text || '').trim() ? { ...msg, levelUp: undefined } : null;

@@ -957,7 +957,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const m = row._msg;
     const avatar = await avatarFor(m.login);
     try {
-      await publish({ type: 'show', settings: localStorage.getItem('style') ? style : undefined, msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), parts: m.parts || undefined, avatar, levelUp: !m.lvl ? undefined : m.lvl.kind === 'follow' ? { text: m.name + ' joined the party!', who: m.name, mid: ' ', what: 'joined the party!' }
+      await publish({ type: 'show', settings: localStorage.getItem('style') ? style : undefined, msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), parts: m.parts || undefined, avatar, levelUp: !m.lvl ? undefined : m.lvl.kind === 'follow' ? { text: 'A new adventurer appears! ' + m.name + ' has joined the party!', pre: 'A new adventurer appears! ', who: m.name, mid: ' has ', what: 'joined the party!' }
         : { text: m.name + ' has leveled up! ' + lvlWhat(m.lvl), who: m.name, what: lvlWhat(m.lvl) }, ...extra } });
       liveEl?.classList.remove('live');
       liveEl = row; row.classList.add('live');
