@@ -27,6 +27,9 @@
   .msg .who { font-weight: 700; margin-right: 6px; }
   .msg .time { color: var(--muted); font-size: 11px; margin-left: 4px; }
   .msg .txt { overflow-wrap: anywhere; }
+  .msg.lvlrow { border-left: 3px solid #ffcc33; background: rgba(255, 204, 51, .07); }
+  .msg .lvl { color: #ffcc33; font-weight: 700; font-size: 12px; letter-spacing: .03em; }
+  .msg .txt:empty { display: none; }
   .msg .txt img.emote { height: 1.9em; max-width: 7em; vertical-align: middle; margin: -0.3em 1px; object-fit: contain; }
   .empty { color: var(--muted); text-align: center; padding: 40px 10px; }
   .hint { font-size: 12px; color: var(--muted); }
@@ -197,6 +200,36 @@
   </div>
   <p id="fxInfo" class="hint"></p>
   <datalist id="dlSources"></datalist><datalist id="dlScenes"></datalist>
+
+  <h4>🤖 Auto-pin (optional)</h4>
+  <ol>
+    <li>Ticked ones pin themselves the moment they happen, in the level-up box. If something is already on screen they wait their turn and play one after another (up to 10 waiting), so they never cut off a message you pinned.</li>
+    <li><b>Follows</b> come from <b>Streamer.bot</b> (if it's running on this PC) or from the Twitch login in step 4 (as the channel's owner or a mod). Subs and watch streaks always come from chat.</li>
+  </ol>
+  <div class="acctRow">
+    <label class="hint"><input type="checkbox" id="autoSub"> Subs &amp; resubs</label>
+    <label class="hint"><input type="checkbox" id="autoStreak"> Watch streaks</label>
+    <label class="hint"><input type="checkbox" id="autoFollow"> Follows</label>
+    <button id="autoTest" title="Queues a pretend sub, watch streak and follow">Test the line</button>
+  </div>
+  <div class="acctRow">
+    <label class="hint">Follows come from
+      <select id="followSrc"><option value="sb">Streamer.bot</option><option value="twitch">Twitch login (step 4)</option></select>
+    </label>
+  </div>
+  <div id="sbBox">
+    <ol>
+      <li>In Streamer.bot: <b>Servers/Clients → WebSocket Server</b>. Tick <b>Auto Start</b>, leave Address <code>127.0.0.1</code>, Port <code>8080</code>, Endpoint <code>/</code>, then click <b>Start Server</b>.</li>
+      <li>Its Twitch account must be connected as the broadcaster (<b>Platforms → Twitch → Accounts</b>) so it hears follows.</li>
+      <li>Using a password there (<b>Authentication</b> ticked)? Type the same one below. Then click <b>Connect</b>.</li>
+    </ol>
+    <div class="row">
+      <input id="sbPort" placeholder="Port" value="8080" style="max-width:80px" inputmode="numeric" title="Streamer.bot WebSocket Server port">
+      <input id="sbPass" type="password" placeholder="Streamer.bot password (if set)" autocomplete="off">
+      <button id="sbSave">Connect</button>
+    </div>
+  </div>
+  <p id="autoInfo" class="hint"></p>
   </div>
 
   <h4 id="modSetup">4 · Moderating from this dock (optional)</h4>
@@ -227,6 +260,7 @@
     <button id="replay">↻ Replay preview</button>
     <button id="replaySound">🔊 Replay with sound</button>
     <button id="sendTest">Show test on stream</button>
+    <button id="sendTestLvl" title="A pretend resub with a message: level-up bubble + jingle, then the message">⬆ Test level-up</button>
     <button id="resetStyle">Reset to defaults</button>
     <button id="backupToggle">💾 Back up / restore</button>
   </div>
@@ -729,11 +763,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const typeStart = start + t.loadMs + t.openMs, typeEnd = typeStart + t.typeMs;
     bub = { typeStart, typeEnd, closeMs: t.closeMs, queued: start > now, end: t.holdMs < 0 ? Infinity : typeEnd + t.holdMs + t.closeMs + t.typeMs * 0.03 };
     fxScheduleOff();
+    autoPump();
   }
   function fxTrackHide(now) {
     if (!bub) { if (fxOn) fxApply(false); return; }
     if (now >= bub.typeStart || bub.queued) bub.end = Math.min(bub.end, now + bub.closeMs); // (Hide while it's still opening does nothing in the overlay)
     fxScheduleOff();
+    autoPump();
   }
   function fxFailed() { if (!bub || Date.now() >= bub.end) { bub = null; fxApply(false); } else fxScheduleOff(); }
 
@@ -809,6 +845,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
   function fxOnConnect() {
     fxFillLists(); fx.forEach(fxFillRow);
+    autoPump();
     if (!bub && fxUsable().length) fxApply(false); // start in the "nothing on screen" state
   }
   if (!TABLET) {
@@ -836,18 +873,18 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   async function publish(cmd) {
     if (TABLET) return publishViaDock(cmd);
     if (!obsReady()) throw new Error('not-connected');
-    const useFx = fxUsable().length > 0;
+    const useFx = fxUsable().length > 0, track = useFx || autoOn(); // auto-pin also needs to know when the bubble is free
     const sentAt = Date.now();
     let timingP = null;
-    if (useFx && cmd.type === 'show') {
+    if (track && cmd.type === 'show') {
       timingP = bubbleTiming(cmd);
       clearTimeout(fxOffTimer);
-      await fxApply(true); // switch things on first, so the bubble opens on a visible source
+      if (useFx) await fxApply(true); // switch things on first, so the bubble opens on a visible source
     }
     try { await publishToObs(cmd); }
-    catch (e) { if (useFx) fxQueue = fxQueue.then(fxFailed).catch(() => {}); throw e; }
+    catch (e) { if (track) fxQueue = fxQueue.then(fxFailed).catch(() => {}); throw e; }
     if (timingP) fxQueue = fxQueue.then(() => timingP).then(t => fxTrackShow(t, sentAt)).catch(() => {});
-    else if (useFx && cmd.type === 'hide') fxQueue = fxQueue.then(() => fxTrackHide(Date.now())).catch(() => {});
+    else if (track && cmd.type === 'hide') fxQueue = fxQueue.then(() => fxTrackHide(Date.now())).catch(() => {});
   }
   async function publishToObs(cmd) {
     cmd.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -869,7 +906,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function addMessage(m) {
     $('empty')?.remove();
     const row = document.createElement('div');
-    row.className = 'msg';
+    row.className = m.lvl ? 'msg lvlrow' : 'msg';
     row.dataset.id = m.id; row.dataset.login = m.login;
     row._msg = m;
     const ph = document.createElement('div'); ph.className = 'ph';
@@ -892,7 +929,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       txt.append(im);
     });
     else txt.textContent = m.text;
-    body.append(who, time, txt);
+    if (m.lvl) { const lv = document.createElement('div'); lv.className = 'lvl'; lv.textContent = m.lvl.kind === 'follow' ? '★ NEW FOLLOWER · joined the party!' : '⬆ LEVEL UP · ' + lvlWhat(m.lvl); body.append(who, time, lv, txt); }
+    else body.append(who, time, txt);
     row.appendChild(body);
     const tools = document.createElement('div'); tools.className = 'modbtns';
     const mkBtn = (label, title, kind, cls = '') => {
@@ -900,7 +938,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       b.onclick = e => { e.stopPropagation(); modAction(kind, m, row, b); };
       tools.appendChild(b);
     };
-    mkBtn('Delete', 'Delete this message', 'delete');
+    if (m.id) mkBtn('Delete', 'Delete this message', 'delete');
     mkBtn('Timeout', 'Time this chatter out', 'timeout');
     mkBtn('Ban', 'Ban this chatter (click twice)', 'ban', 'danger');
     row.appendChild(tools);
@@ -912,13 +950,15 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     list.prepend(row);
     if (!atTop) list.scrollTop += row.offsetHeight; // don't yank the list while you're reading
     while (list.children.length > MAX) list.lastChild.remove();
+    return row;
   }
 
-  async function highlight(row) {
+  async function highlight(row, extra = {}) {
     const m = row._msg;
     const avatar = await avatarFor(m.login);
     try {
-      await publish({ type: 'show', settings: localStorage.getItem('style') ? style : undefined, msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), parts: m.parts || undefined, avatar } });
+      await publish({ type: 'show', settings: localStorage.getItem('style') ? style : undefined, msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), parts: m.parts || undefined, avatar, levelUp: !m.lvl ? undefined : m.lvl.kind === 'follow' ? { text: m.name + ' joined the party!', who: m.name, mid: ' ', what: 'joined the party!' }
+        : { text: m.name + ' has leveled up! ' + lvlWhat(m.lvl), who: m.name, what: lvlWhat(m.lvl) }, ...extra } });
       liveEl?.classList.remove('live');
       liveEl = row; row.classList.add('live');
     } catch (e) {
@@ -927,6 +967,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
 
   }
+
+  // sub / watch-streak notices: what the level-up bubble says after "<name> has leveled up! "
+  const lvlWhat = l => l.kind === 'sub' ? `${l.n} month${l.n === 1 ? '' : 's'} subbed!` : `${l.n} watch streak`;
 
   function pinError(e) {
     if (e.message === 'not-connected') return TABLET ? 'Not linked to the OBS dock yet - is OBS open? (⚙ Setup shows why)' : 'Not connected to OBS yet - check ⚙ Setup.';
@@ -939,6 +982,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const row = document.createElement('div');
     const text = SAMPLE + ' Kappa';
     row._msg = { name: 'Otacat', login: channel, color: '#9146ff', text, parts: emoteParts(text, `25:${Array.from(SAMPLE).length + 1}-${Array.from(SAMPLE).length + 5}`) };
+    highlight(row);
+  };
+  $('sendTestLvl').onclick = () => {
+    const row = document.createElement('div');
+    const text = 'Thanks for the streams! Kappa';
+    row._msg = { name: 'Otacat', login: channel, color: '#9146ff', text, lvl: { kind: 'sub', n: 12 }, parts: emoteParts(text, '25:24-28') };
     highlight(row);
   };
 
@@ -1170,8 +1219,204 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }).observe(document.querySelector('.status'), { subtree: true, attributes: true, childList: true, characterData: true });
 
 
+  // ---------- auto-pin: subs, watch streaks and follows pin themselves, one after another ----------
+  const AUTO_KEYS = ['sub', 'streak', 'follow'], AUTO_MAX = 10, AUTO_GAP = 800, AUTO_HOLD = 8;
+  const auto = { sub: true, streak: true, follow: true };
+  try { Object.assign(auto, JSON.parse(localStorage.getItem('autoPin') || '{}')); } catch {}
+  const autoOn = () => !TABLET && AUTO_KEYS.some(k => auto[k]);
+  const autoLine = [];
+  let autoTimer = null, autoSending = false, followNote = '';
+  function autoQueue(row, force = false) { // only the dock auto-pins (the tablet reads the same chat)
+    const k = row && row._msg && row._msg.lvl && row._msg.lvl.kind;
+    if (TABLET || !k || !(force || auto[k])) return;
+    if (autoLine.length >= AUTO_MAX) return; // a flood (follow bots): the rest stay in the list to pin by hand
+    autoLine.push(row); autoPump();
+  }
+  function autoPump() { // play the next one once the bubble is free (the dock predicts when, see fxTrackShow)
+    clearTimeout(autoTimer);
+    if (autoSending || !autoLine.length) return;
+    if (!obsReady()) { autoTimer = setTimeout(autoPump, 3000); return; }
+    const free = bub ? bub.end + AUTO_GAP : 0; // a message set to stay until Hide: they wait for Hide
+    if (Date.now() < free) { if (free !== Infinity) autoTimer = setTimeout(autoPump, free - Date.now()); return; }
+    const row = autoLine.shift();
+    autoSending = true;
+    highlight(row, { autoHold: AUTO_HOLD }).then(() => fxQueue).catch(() => {}).finally(() => { autoSending = false; autoPump(); });
+  }
+  function renderAutoInfo() {
+    if (TABLET) return;
+    const n = AUTO_KEYS.filter(k => auto[k]).length;
+    $('autoInfo').textContent = !n ? 'Auto-pin is off.' : (auto.follow ? followNote : '') || 'On.';
+  }
+
+  // follows: from Streamer.bot (its WebSocket Server) or straight from Twitch EventSub (needs the login)
+  let followSrc = localStorage.getItem('followSrc') === 'twitch' ? 'twitch' : 'sb';
+  const sbCfg = { port: 8080, pass: '' };
+  try { Object.assign(sbCfg, JSON.parse(localStorage.getItem('sbws') || '{}')); } catch {}
+  let sb = null, sbRetry = 2000, sbTimer = null, sbWant = false;
+  function sbSync() {
+    const want = !TABLET && auto.follow && followSrc === 'sb';
+    if (want === sbWant && (sb || !want)) return;
+    sbStop(); sbWant = want;
+    if (want) sbStart();
+  }
+  function sbStop() { clearTimeout(sbTimer); const s = sb; sb = null; if (s) try { s.close(); } catch {} }
+  function sbStart() {
+    let sock;
+    try { sock = sb = new WebSocket(`ws://127.0.0.1:${sbCfg.port}/`); }
+    catch { return esStatus("Follows: couldn't start a connection to Streamer.bot - check the port."); }
+    esStatus('Follows: connecting to Streamer.bot…');
+    let subscribed = false;
+    const subscribe = () => sock.send(JSON.stringify({ request: 'Subscribe', id: 'otacat-sub', events: { Twitch: ['Follow'] } }));
+    sock.onmessage = async ev => {
+      if (sb !== sock) return;
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.request === 'Hello') {
+        const a = m.authentication;
+        if (a && a.salt && a.challenge) {
+          if (!sbCfg.pass) { esStatus('Follows: Streamer.bot wants a password - type it in the box above and click Connect.'); }
+          else {
+            const secret = await sha256b64(sbCfg.pass + a.salt);
+            sock.send(JSON.stringify({ request: 'Authenticate', id: 'otacat-auth', authentication: await sha256b64(secret + a.challenge) }));
+            return;
+          }
+        }
+        return subscribe();
+      }
+      if (m.id === 'otacat-auth') {
+        if (m.status === 'ok') return subscribe();
+        sbStop(); sbWant = false;
+        return esStatus("Follows: Streamer.bot didn't accept that password - check it and click Connect.");
+      }
+      if (m.id === 'otacat-sub') {
+        if (m.status === 'ok') { subscribed = true; sbRetry = 2000; return esStatus('Follows: listening via Streamer.bot ✓'); }
+        return esStatus('Follows: Streamer.bot refused the subscription (' + (m.error || m.status || 'error') + ').');
+      }
+      if (m.event && m.event.source === 'Twitch' && m.event.type === 'Follow') {
+        const u = sbFollower(m.data || {});
+        if (u) onFollow({ user_id: u.id, user_login: u.login, user_name: u.name }, !!(m.data && m.data.isTest));
+      }
+    };
+    sock.onclose = () => {
+      if (sb !== sock) return; // stopped or replaced on purpose
+      sb = null;
+      esStatus(subscribed ? 'Follows: lost Streamer.bot - reconnecting…'
+        : `Follows: can't reach Streamer.bot on port ${sbCfg.port} - is it open, with its WebSocket Server started? Retrying…`);
+      sbTimer = setTimeout(() => { if (sbWant && !sb) sbStart(); }, sbRetry);
+      sbRetry = Math.min(sbRetry * 2, 30000);
+    };
+  }
+  // Streamer.bot's follow event: the docs don't pin down which field is the follower, so try the likely
+  // ones (newer versions: user objects; older: flat user_name / userName fields) and skip our own channel.
+  function sbFollower(d) {
+    const bc = String((d.broadcaster && (d.broadcaster.login || d.broadcaster.name)) || channel).toLowerCase();
+    const bid = d.broadcaster && d.broadcaster.id ? String(d.broadcaster.id) : (mod.broadcasterId || '');
+    const flat = { id: d.user_id ?? d.userId, login: d.user_login ?? d.userLogin ?? d.userName ?? d.user_name, name: d.user_name ?? d.displayName ?? d.display_name ?? d.userName };
+    const cands = [typeof d.user === 'string' ? { login: d.user, name: d.user } : d.user, d.follower, d.targetUser, d.target, flat];
+    for (const c of cands) {
+      if (!c || typeof c !== 'object') continue;
+      const id = c.id != null ? String(c.id) : '', login = String(c.login || c.userLogin || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
+      const name = String(c.name || c.displayName || c.display_name || c.login || '').slice(0, 40);
+      if (!login && !name) continue;
+      if ((bid && id && id === bid) || (login && login === bc)) continue; // that's us, not the follower
+      return { id: id || login || name.toLowerCase(), login: login || name.toLowerCase().replace(/[^a-z0-9_]/g, ''), name: name || login };
+    }
+    return null;
+  }
+
+  // follows straight from Twitch EventSub over a WebSocket (needs the login + the "read followers" permission)
+  const ES_URL = 'wss://eventsub.wss.twitch.tv/ws';
+  let es = null, esKey = '', esRetry = 2000, esTimer = null, esDog = null;
+  const followSeen = new Set();
+  const esStatus = t => { followNote = t; renderAutoInfo(); };
+  function esSync() {
+    if (!TABLET) sbSync();
+    const want = !TABLET && auto.follow && followSrc === 'twitch' && !!(mod.token && mod.me && mod.broadcasterId);
+    const key = want ? mod.me.id + ':' + mod.broadcasterId : '';
+    if (key === esKey && (es || !want)) return;
+    esStop(); esKey = key;
+    if (!want) return followSrc === 'sb' ? undefined : esStatus(TABLET || !auto.follow ? '' : !(mod.me && mod.token) ? 'Follows: log in with Twitch in step 4 to hear them.' : `Follows: can't find #${channel}.`);
+    esStart(ES_URL);
+  }
+  function esStop() { clearTimeout(esTimer); clearTimeout(esDog); const s = es; es = null; if (s) try { s.close(); } catch {} }
+  function esStart(url, reconnect = false) {
+    const key = esKey, old = es, sock = new WebSocket(url);
+    es = sock;
+    if (!reconnect) esStatus('Follows: connecting to Twitch…');
+    let dogMs = 30000;
+    const feed = () => { clearTimeout(esDog); esDog = setTimeout(() => { if (es === sock) try { sock.close(); } catch {} }, dogMs); }; // silence = dead link
+    feed();
+    sock.onmessage = async ev => {
+      if (es !== sock) return;
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      const type = m.metadata && m.metadata.message_type;
+      if (type === 'session_welcome') {
+        esRetry = 2000;
+        dogMs = ((m.payload.session.keepalive_timeout_seconds || 10) + 10) * 1000;
+        if (old && old !== sock) try { old.close(); } catch {}
+        if (reconnect) { feed(); return esStatus('Follows: listening ✓'); } // moved by Twitch: the subscription comes along
+        try {
+          await helix('eventsub/subscriptions', { method: 'POST', body: JSON.stringify({ type: 'channel.follow', version: '2',
+            condition: { broadcaster_user_id: mod.broadcasterId, moderator_user_id: mod.me.id },
+            transport: { method: 'websocket', session_id: m.payload.session.id } }) });
+          if (es === sock) esStatus('Follows: listening ✓');
+        } catch (e) {
+          if (es !== sock) return;
+          esStop(); esKey = '';
+          esStatus(`Follows: Twitch said no (${e.message}). Log out and log in again in step 4 - it needs the new "read followers" permission - as #${channel}'s owner or a mod.`);
+          return;
+        }
+      } else if (type === 'session_reconnect') return esStart(m.payload.session.reconnect_url, true);
+      else if (type === 'notification' && m.metadata.subscription_type === 'channel.follow') onFollow(m.payload.event);
+      else if (type === 'revocation') { esStop(); esKey = ''; return esStatus('Follows: Twitch stopped sending them. Log in again in step 4.'); }
+      feed();
+    };
+    sock.onclose = () => {
+      if (es !== sock) return; // replaced or stopped on purpose
+      es = null; clearTimeout(esDog);
+      esStatus('Follows: lost touch with Twitch - reconnecting…');
+      esTimer = setTimeout(() => { if (esKey === key && !es) esStart(ES_URL); }, esRetry);
+      esRetry = Math.min(esRetry * 2, 60000);
+    };
+  }
+  function onFollow(ev, isTest = false) {
+    if (!ev || !ev.user_id || (!isTest && followSeen.has(ev.user_id))) return; // unfollow + follow again: only once
+    followSeen.add(ev.user_id);
+    autoQueue(addMessage({ id: '', userId: ev.user_id, login: ev.user_login || '', name: ev.user_name || ev.user_login || 'Someone', color: '', text: '', parts: null, lvl: { kind: 'follow' } }));
+  }
+  if (!TABLET) {
+    const boxes = { sub: 'autoSub', streak: 'autoStreak', follow: 'autoFollow' };
+    for (const k of AUTO_KEYS) {
+      $(boxes[k]).checked = !!auto[k];
+      $(boxes[k]).onchange = () => {
+        auto[k] = $(boxes[k]).checked; localStorage.setItem('autoPin', JSON.stringify(auto));
+        if (!auto[k]) for (let i = autoLine.length - 1; i >= 0; i--) if (autoLine[i]._msg.lvl.kind === k) autoLine.splice(i, 1);
+        if (k === 'follow') esSync();
+        renderAutoInfo();
+      };
+    }
+    const showSrc = () => { $('followSrc').value = followSrc; $('sbBox').style.display = followSrc === 'sb' ? '' : 'none'; };
+    $('sbPort').value = String(sbCfg.port); $('sbPass').value = sbCfg.pass;
+    $('followSrc').onchange = () => { followSrc = $('followSrc').value === 'twitch' ? 'twitch' : 'sb'; localStorage.setItem('followSrc', followSrc); showSrc(); esSync(); };
+    $('sbSave').onclick = () => {
+      const port = parseInt($('sbPort').value, 10);
+      sbCfg.port = port > 0 && port < 65536 ? port : 8080; sbCfg.pass = $('sbPass').value;
+      $('sbPort').value = String(sbCfg.port);
+      localStorage.setItem('sbws', JSON.stringify(sbCfg));
+      sbRetry = 2000; sbStop(); sbWant = false; esSync();
+    };
+    showSrc();
+    $('autoTest').onclick = () => {
+      const fake = m => { const row = document.createElement('div'); row._msg = { login: channel, color: '#9146ff', parts: null, ...m }; return row; };
+      autoQueue(fake({ name: 'TestSub', text: 'Happy to be here!', lvl: { kind: 'sub', n: 3 } }), true);
+      autoQueue(fake({ name: 'TestStreaker', text: '', lvl: { kind: 'streak', n: 5 } }), true);
+      autoQueue(fake({ name: 'TestFollower', text: '', lvl: { kind: 'follow' } }), true);
+      if (!obsReady()) toast('Queued - they play once the dock is connected to OBS.');
+    };
+    renderAutoInfo();
+  }
+
   // ---------- Twitch login & moderation ----------
-  const SCOPES = 'moderator:manage:chat_messages moderator:manage:banned_users user:write:chat';
+  const SCOPES = 'moderator:manage:chat_messages moderator:manage:banned_users user:write:chat moderator:read:followers';
   const mod = {
     token: localStorage.getItem('twitchToken') || '',
     refresh: localStorage.getItem('twitchRefresh') || '',
@@ -1209,6 +1454,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       : 'Not logged in.';
     $('loginBtn').style.display = inn ? 'none' : '';
     $('logoutBtn').style.display = inn ? '' : 'none';
+    esSync();
   }
   async function loadBroadcaster() {
     mod.broadcasterId = null;
@@ -1385,6 +1631,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const q = `broadcaster_id=${mod.broadcasterId}&moderator_id=${mod.me.id}`;
     try {
       if (kind === 'delete') {
+        if (!m.id) return toast('Nothing to delete - that one isn\'t a chat message.');
         await helix(`moderation/chat?${q}&message_id=${encodeURIComponent(m.id)}`, { method: 'DELETE' });
         row.remove(); toast('Message deleted');
       } else {
@@ -1535,6 +1782,17 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         loadChannelEmotes(p.tags['room-id']);
         const parts = emoteParts(text, p.tags.emotes);
         addMessage({ id: p.tags.id, userId: p.tags['user-id'], login, name: p.tags['display-name'] || login, color: p.tags.color, text, parts });
+      }
+      else if (p.command === 'USERNOTICE') { // subs / resubs and watch streaks become "level up" lines
+        const t = p.tags, kind = t['msg-id'];
+        let lvl = null;
+        if (kind === 'sub' || kind === 'resub') lvl = { kind: 'sub', n: Math.max(1, parseInt(t['msg-param-cumulative-months'], 10) || 1) };
+        else if (kind === 'viewermilestone' && t['msg-param-category'] === 'watch-streak') { const n = parseInt(t['msg-param-value'], 10); if (n > 0) lvl = { kind: 'streak', n }; }
+        if (lvl) {
+          const login = t.login || '', text = p.trailing || '';
+          loadChannelEmotes(t['room-id']);
+          autoQueue(addMessage({ id: t.id, userId: t['user-id'], login, name: t['display-name'] || login, color: t.color, text, parts: text ? emoteParts(text, t.emotes) : null, lvl }));
+        }
       }
       else if (p.command === 'CLEARMSG') { // a mod deleted a message
         list.querySelector(`.msg[data-id="${CSS.escape(p.tags['target-msg-id'] || '')}"]`)?.remove();

@@ -43,6 +43,7 @@
   .emolayer img { position: absolute; object-fit: contain; }
   .portrait { flex: none; width: var(--portrait); height: var(--portrait); box-sizing: border-box; overflow: hidden; }
   .win.no-portrait .portrait { display: none; }
+  .win.lvl .tab, .win.lvl .portrait, .win.lvl .inside-name { display: none; } /* level-up: just the box and the text */
   .portrait canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
   .body { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 4px; }
 
@@ -399,6 +400,9 @@
       flush();
     });
     if (withEmotes) placeEmotes(boxes, k);
+    blit(cv, low, c, W, H, sh, k);
+  }
+  function blit(cv, low, c, W, H, sh, k) { // pixel-snap, add the drop shadow, scale up into the visible canvas
     if (k > 1) { // snap anti-aliased edges to solid pixels
       const d = c.getImageData(0, 0, W, H), p = d.data;
       for (let i = 3; i < p.length; i += 4) p[i] = p[i] >= 80 ? 255 : 0;
@@ -441,6 +445,51 @@
     }
     return lines;
   }
+
+  // ---------------- level-up text: the name and the achievement in their own colours, hopping ----------------
+  let rich = null; // while a level-up bubble is up: { hl, styleOf: Map(line array -> style per char), visible, lines, timer }
+  const RICH_COLORS = ['#ffd84a', '#6dff8a']; // name (gold), achievement (green) - darkened automatically on light boxes
+  const boxBg = () => { const t = THEMES[S.boxStyle]; return t.box ? rgb(t.box) : rgb(S.boxColor); };
+  function readableOn(hex, bg) {
+    const target = lum(bg) > 0.35 ? [0, 0, 0] : [255, 255, 255];
+    let c = rgb(hex);
+    for (let i = 0; i < 14 && contrast(c, bg) < 3.5; i++) c = mix(c, target, 0.15);
+    return toHex(c);
+  }
+  function drawRich() {
+    if (!rich || !rich.visible) return;
+    const lines = rich.visible, k = S.chunk, fs = lowSize(S.size), lh = Math.round(fs * S.lineHeight);
+    const sh = S.shadow ? (k > 1 ? 1 : 2) : 0, amp = Math.max(2, Math.round(fs * 0.4)); // amp = hop height (room left on top)
+    const bg = boxBg(), cols = [S.textColor, readableOn(RICH_COLORS[0], bg), readableOn(RICH_COLORS[1], bg)];
+    meas.font = fontStr(fs);
+    const W = Math.ceil(Math.max(0, ...lines.map(l => meas.measureText(l).width))) + sh + 2;
+    const H = Math.max(lines.length, 1) * lh + sh + amp;
+    const low = document.createElement('canvas'); low.width = W; low.height = H;
+    const c = low.getContext('2d');
+    c.font = fontStr(fs); c.textBaseline = 'middle';
+    const ph = performance.now() / 1000 * 9; // wave speed
+    let g = 0;
+    lines.forEach((l, li) => {
+      const chars = Array.from(l), st = rich.styleOf.get(rich.lines[li]) || [];
+      const y = amp + Math.round(li * lh + lh / 2);
+      chars.forEach((ch, j) => {
+        const style = st[j] || 0;
+        const off = style ? Math.round(amp * Math.abs(Math.sin(ph - g * 0.55))) : 0; // highlighted letters hop in a wave
+        c.fillStyle = cols[style];
+        c.fillText(ch, 1 + c.measureText(chars.slice(0, j).join('')).width, y - off);
+        g++;
+      });
+    });
+    blit(textCv, low, c, W, H, sh, k);
+  }
+  function startRich(hl) {
+    stopRich();
+    placeEmotes([], 1); // clear the last message's emotes off the screen
+    rich = { hl: Array.isArray(hl) ? hl : [], styleOf: new Map(), visible: [], lines: [] };
+    const tick = () => { if (!rich) return; drawRich(); rich.timer = setTimeout(tick, 70); }; // ~14 fps: choppy on purpose
+    tick();
+  }
+  function stopRich() { if (rich) clearTimeout(rich.timer); rich = null; }
 
   // ---------------- 16-bit style sounds (generated, no files needed) ----------------
   let actx = null, previewSound = false;
@@ -507,6 +556,16 @@
   }
   const blip = ch => (VOICES[cur.voice] || VOICES.blip)(ch, cur.pitch, S.vol);
   const openSfx = () => [0, 1, 2, 3].forEach(i => tone(330 * Math.pow(1.26, i), i * 0.045, 0.06, S.vol * 0.8));
+  // Level-up jingle: a quick rising arpeggio, then a bright held chord over a bass note (generated, no files)
+  const JINGLE_S = 1.5;
+  function levelSfx() {
+    const v = S.vol * 1.1, step = 0.075;
+    [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * step, 0.11, v));
+    const t = 7 * step + 0.04;
+    [1047, 1319, 1568].forEach(f => tone(f, t, 0.75, v * 0.55));
+    tone(1568, t + 0.12, 0.6, v * 0.35, 'square', 2093);
+    tone(262, t, 0.8, v * 1.3, 'triangle');
+  }
   const closeSfx = () => [0, 1, 2].forEach(i => tone(660 / Math.pow(1.26, i), i * 0.045, 0.06, S.vol * 0.6));
 
   // ---------------- pixelated portrait ----------------
@@ -567,6 +626,10 @@
   const textCv = document.getElementById('text');
   let state = 'idle';      // idle | opening | typing | holding | closing
   let pending = null;
+  let nextUp = null;       // after a level-up bubble: the chatter's own message
+  let curLevel = false;    // the bubble on screen is a level-up one
+  let curAutoHold = 0;     // auto-pins (subs/follows) close by themselves even when Style says "stay until Hide"
+  const autoHoldOf = msg => { const h = Number(msg && msg.autoHold); return h > 0 ? Math.min(60, h) : 0; };
   let timers = [];
   let token = 0;           // cancels stale async work when a new message interrupts
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
@@ -575,6 +638,8 @@
   async function open(msg) {
     const my = ++token;
     pickVoice(msg);
+    curLevel = !!msg.lvl;
+    curAutoHold = autoHoldOf(msg);
     state = 'opening';
     clearTimers();
     applyStyle();
@@ -587,11 +652,20 @@
     const nameOpt = { font: S.nameFont || S.font, lineHeight: 1.15, shadow: S.shadow && !nameOnLight() };
     renderLines(tabName, [name], nc, S.nameSize, 1, nameOpt);
     renderLines(inName, [name], nc, S.nameSize, 1, nameOpt);
-    renderLines(textCv, [], S.textColor, S.size);
+    win.classList.toggle('lvl', curLevel);
+    if (curLevel) startRich(msg.hl); else { stopRich(); renderLines(textCv, [], S.textColor, S.size); }
     textwrap.style.minWidth = textwrap.style.minHeight = '0px';
     win.className = win.className.replace(/\b(opening|closing|done|hidden-content|show)\b/g, '').trim();
     win.classList.add('show', 'hidden-content', 'opening');
-    openSfx();
+    // long names: start the box at least as wide as the name tab, so the tab never hangs off its edge
+    // (offsetLeft/offsetWidth ignore the open animation's scaling; a hidden tab measures 0)
+    win.style.minWidth = '';
+    const tab = win.querySelector('.tab');
+    if (tab.offsetWidth) {
+      const cs = getComputedStyle(win), padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight); // min-width doesn't count the padding
+      win.style.minWidth = Math.ceil(tab.offsetLeft + tab.offsetWidth + 28 - padX) + 'px';
+    }
+    if (curLevel) levelSfx(); else openSfx();
     let opened = false;
     const afterOpen = () => {
       if (opened || my !== token) return; opened = true;
@@ -618,7 +692,13 @@
   function type(str, my) {
     state = 'typing';
     const wrapped = wrap(str, S.size, S.maxw);
-    const pages = paginate(wrapped.map(l => Array.from(l)));
+    const arrs = wrapped.map(l => Array.from(l));
+    if (rich) { // which letters are the name / the achievement, after wrapping (wrap drops the spaces it breaks at)
+      const orig = Array.from(str), styleAt = p => { for (const [a, b, st] of rich.hl) if (p >= a && p < b) return st; return 0; };
+      let pos = 0;
+      for (const a of arrs) rich.styleOf.set(a, a.map(ch => { while (pos < orig.length && orig[pos] !== ch) pos++; return styleAt(pos++); }));
+    }
+    const pages = paginate(arrs);
     // width of the widest line in the whole message - the box jumps to this once text wraps
     meas.font = fontStr(lowSize(S.size));
     const sh = S.shadow ? (S.chunk > 1 ? 1 : 2) : 0;
@@ -650,8 +730,8 @@
           widened = true;
           textwrap.style.minWidth = Math.max(parseFloat(textwrap.style.minWidth) || 0, fullWidth) + 'px';
         }
-        renderLines(textCv, visible, S.textColor, S.size);
-        if (ch && !/\s/.test(ch)) blip(ch);
+        if (rich) { rich.visible = visible; rich.lines = lines; drawRich(); } else renderLines(textCv, visible, S.textColor, S.size);
+        if (ch && !/\s/.test(ch) && !curLevel) blip(ch); // level-up text types under the jingle
         // keep to the clock: drawing time does not add up, so the speed is exactly what Style says
         // (and the dock can tell how long the bubble stays up)
         due += /[.!?]/.test(ch) ? speed * 5 : /[,;:]/.test(ch) ? speed * 3 : speed;
@@ -675,7 +755,7 @@
         win.classList.remove('done');
         tone(S.pitch * 1.5, 0, 0.05, S.vol * 0.7);
         pg++;
-        renderLines(textCv, [], S.textColor, S.size);
+        if (rich) { rich.visible = []; drawRich(); } else renderLines(textCv, [], S.textColor, S.size);
         typePage();
       }, S.pageDelay * 1000);
     };
@@ -687,7 +767,9 @@
     win.classList.add('done');
     if (isPreview) return;
     if (pending) return later(close, 600);
+    if (curLevel && nextUp) return later(close, levelHold() * 1000); // short, then their message
     if (S.hold > 0) later(close, S.hold * 1000);   // exactly what's set in Style
+    else if (curAutoHold) later(close, curAutoHold * 1000);
   }
 
   function close() {
@@ -702,28 +784,56 @@
     const afterClose = () => {
       if (closed || my !== token || state !== 'closing') return; closed = true;
       win.classList.remove('show', 'closing');
+      stopRich();
       state = 'idle';
       if (pending) { const m = pending; pending = null; open(m); }
+      else if (nextUp) { const m = nextUp; nextUp = null; open(m); }
     };
     win.addEventListener('animationend', afterClose, { once: true });
     later(afterClose, CLOSE_MS + 60);
   }
 
+  // A level-up pin (sub / watch streak) is two bubbles: "<name> has leveled up! ..." with the jingle,
+  // then what they wrote (skipped if they wrote nothing).
+  function expand(msg) {
+    if (!msg || !msg.levelUp || typeof msg.levelUp !== 'object') return [msg, null];
+    const lu = msg.levelUp, len = x => Array.from(x).length;
+    const who = String(lu.who || msg.name || '').slice(0, 40), what = String(lu.what || '').slice(0, 80);
+    const mid = typeof lu.mid === 'string' ? lu.mid.slice(0, 40) : ' has leveled up! '; // follows: "<who> joined the party!"
+    let text = String(lu.text || '').slice(0, 200), hl = [];
+    if (who && what) { text = who + mid + what; hl = [[0, len(who), 1], [len(text) - len(what), len(text), 2]]; }
+    else if (who && text.startsWith(who)) hl = [[0, len(who), 1]];
+    const first = { name: msg.name, login: msg.login, color: msg.color, avatar: '', text, lvl: true, hl, autoHold: msg.autoHold };
+    const said = String(msg.text || '').trim() ? { ...msg, levelUp: undefined } : null;
+    return [first, said];
+  }
+  const levelHold = () => Math.max(2, Math.min(4, S.hold > 0 ? S.hold : 4)); // seconds the level-up bubble stays when a message follows
   function show(msg) {
+    const [first, said] = expand(msg);
+    nextUp = said; msg = first;
+    if (said && Array.isArray(said.parts)) said.parts.forEach(p => { if (p && typeof p.e === 'string' && EMOTE_OK.test(p.e)) new Image().src = p.e; }); // warm up its emotes
     if (state === 'idle') return open(msg);
     pending = msg;
     if (state === 'typing' || state === 'holding') close();
   }
-  function hide() { pending = null; if (state === 'typing' || state === 'holding') close(); }
+  function hide() { pending = null; nextUp = null; if (state === 'typing' || state === 'holding') close(); }
   function restart(msg) { // preview: jump straight to the new look
-    clearTimers(); pending = null; state = 'idle'; open(msg);
+    clearTimers(); pending = null; nextUp = null; state = 'idle'; open(expand(msg)[0]);
   }
 
   // ---------------- timing (for the dock) ----------------
   // The dock loads a hidden overlay.html#shadow and asks how long a message will stay on screen, so it can
   // keep OBS filters/sources switched on for exactly that long. Same settings, fonts and wrapping as here.
   const OPEN_MS = 420, CLOSE_MS = 360; // must match .win.opening / .win.closing above
-  async function timing(msg) {
+  async function timing(msg) { // a level-up pin = level-up bubble, then their message
+    const [first, said] = expand(msg);
+    const a = await timing1(first);
+    if (!said) return a;
+    const b = await timing1(said);
+    return { loadMs: a.loadMs, openMs: a.openMs, closeMs: CLOSE_MS, holdMs: b.holdMs,
+      typeMs: a.typeMs + levelHold() * 1000 + (CLOSE_MS + 60) + b.loadMs + (OPEN_MS + 60) + b.typeMs }; // +60: open/close finish on their fallback timers
+  }
+  async function timing1(msg) {
     const t0 = performance.now();
     const [, , text] = await Promise.all([
       Promise.all([loadFont(S.font), S.nameFont ? loadFont(S.nameFont) : null]),
@@ -733,7 +843,7 @@
     const speed = 1000 / S.cps;
     let typeMs = (pages.length - 1) * S.pageDelay * 1000;
     for (const p of pages) for (const l of p) for (const ch of l) typeMs += /[.!?]/.test(ch) ? speed * 5 : /[,;:]/.test(ch) ? speed * 3 : speed;
-    return { loadMs, openMs: OPEN_MS, typeMs, holdMs: S.hold > 0 ? S.hold * 1000 : -1, closeMs: CLOSE_MS };
+    return { loadMs, openMs: OPEN_MS, typeMs, holdMs: S.hold > 0 ? S.hold * 1000 : autoHoldOf(msg) ? autoHoldOf(msg) * 1000 : -1, closeMs: CLOSE_MS };
   }
   if (location.hash === '#shadow') {
     window.addEventListener('message', async e => {
