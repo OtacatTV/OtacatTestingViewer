@@ -116,6 +116,25 @@
   .qrCard canvas { width: 100%; max-width: 320px; height: auto; background: #fff; border-radius: 8px; image-rendering: pixelated; }
   .qrCard p { margin: 10px 0 0; font-size: 13px; }
   .qrCard button { margin-top: 12px; }
+  /* shared chat, raids, first chats */
+  #chatFilter { background: #0b0c18; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; max-width: 170px; }
+  .msg.foreign { border-left: 4px solid var(--chan, #888); padding-left: 6px; }
+  .chan { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 6px;
+    border-radius: 50%; box-shadow: 0 0 0 2px var(--chan, #888); background: #23264a; overflow: hidden;
+    vertical-align: -5px; font-size: 11px; font-weight: 700; color: var(--chan, #888); }
+  .chan img { width: 100%; height: 100%; object-fit: cover; }
+  .badge { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+    letter-spacing: .4px; vertical-align: 1px; color: #0e0f1a; }
+  .badge.first { background: #4dd4ac; }
+  .badge.raider { background: var(--accent); }
+  .badge.raidguest { background: rgba(255,216,74,.25); color: var(--accent); border: 1px solid rgba(255,216,74,.6); }
+  .msg.firstchat { background: rgba(77,212,172,.10); box-shadow: inset 3px 0 0 #4dd4ac; }
+  .msg.fromraid { background: rgba(255,216,74,.08); box-shadow: inset 3px 0 0 var(--accent); }
+  .msg.raid { background: linear-gradient(90deg, rgba(255,216,74,.16), rgba(255,216,74,.04)); border: 1px solid rgba(255,216,74,.55); }
+  .msg.raid .raidTitle { font-weight: 700; color: var(--accent); }
+  .msg.raid .raidTag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: var(--accent);
+    color: #0e0f1a; font-size: 11px; font-weight: 800; letter-spacing: .5px; vertical-align: 1px; }
+  .msg.raid .pinHint { font-size: 12px; color: var(--muted); }
   .styleBtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
 </head>
@@ -123,7 +142,7 @@
 <div id="mini">
   <button id="expand" title="Show controls">▼ Controls</button>
   <span><span class="dot" id="chatDot2"></span><span class="dot" id="ovDot2"></span></span>
-  <span class="hint" style="flex:1">Click a message to put it on stream.</span>
+  <span id="sharedStatus2" class="hint" style="flex:1">Click a message to put it on stream.</span>
   <button id="hide2" class="hide">Hide bubble</button>
 </div>
 <div id="top">
@@ -132,6 +151,7 @@
   <h1>▶ CHAT HIGHLIGHTER</h1>
   <input id="channel" placeholder="channel" title="Twitch channel">
   <input id="filter" placeholder="Filter messages or names…">
+  <select id="chatFilter" title="Which chat to show (for Stream Together)"><option value="all">All chats</option><option value="mine">My chat only</option></select>
   <button id="test" title="Send a test message to the overlay">Test</button>
   <button id="hide" class="hide" title="Close the speech bubble on stream">Hide bubble</button>
   <button id="styleToggle" title="Change how the bubble looks">🎨 Style</button>
@@ -283,6 +303,7 @@
   <span><span class="dot" id="chatDot"></span><span id="chatStatus">Connecting to chat…</span></span>
   <span><span class="dot" id="ovDot"></span><span id="ovStatus">Connecting to OBS…</span></span>
   <span id="tabWrap"><span class="dot" id="tabDot"></span><span id="tabStatus">Tablet link starting…</span></span>
+  <span id="sharedStatus" class="hint" title="Whether Twitch is sending shared-chat (Stream Together) info">Shared chat: not seen yet</span>
   <span class="hint">Click a message to put it on stream.</span>
 </div>
 </div>
@@ -315,6 +336,52 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
   // ---------- avatars (looked up online, cached) ----------
   const avatars = new Map();
+
+  // ---------- Stream Together: which streamer's chat a message came from ----------
+  // Twitch tags shared-chat messages with source-room-id (the channel the chatter is in).
+  const channels = new Map(); // room id -> Promise<{ login, name, logo }>
+  function channelInfo(id) {
+    if (!channels.has(id)) channels.set(id, (async () => {
+      try {
+        const j = await fetch('https://api.ivr.fi/v2/twitch/user?id=' + encodeURIComponent(id)).then(r => r.json());
+        if (Array.isArray(j) && j[0]) return { login: j[0].login, name: j[0].displayName || j[0].login, logo: j[0].logo || '' };
+      } catch {}
+      return { login: '', name: 'Other chat', logo: '' };
+    })());
+    return channels.get(id);
+  }
+  const CHAN_COLORS = ['#ff9f43', '#4dd4ac', '#ff6b9a', '#6fb7ff', '#c79bff', '#f5d76e', '#7bed9f', '#ff7f50'];
+  const chanColor = id => CHAN_COLORS[[...String(id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % CHAN_COLORS.length];
+  async function addChannelOption(id) {
+    if ($('chatFilter').querySelector(`option[value="${CSS.escape(id)}"]`)) return;
+    const opt = new Option('#…', id); $('chatFilter').add(opt);
+    const info = await channelInfo(id); opt.textContent = 'Only #' + (info.login || info.name);
+  }
+  const sharedRooms = new Set();
+  async function noteSharedRoom(id) { // status line: is Twitch sending shared-chat info, and for which chats
+    if (sharedRooms.has(id)) return;
+    sharedRooms.add(id);
+    const names = await Promise.all([...sharedRooms].map(async r => '#' + ((await channelInfo(r)).login || r)));
+    const text = 'Shared chat: on (' + names.join(', ') + ')';
+    $('sharedStatus').textContent = text; $('sharedStatus2').textContent = text;
+  }
+
+  // Who's who: first-time chatters (Twitch marks these exactly), the streamer who raided you (exact),
+  // and viewers who probably came with a raid (a guess: new to this session, talking within 10 min of the raid).
+  const seenChatters = new Set();
+  const raids = []; // { login, name, at }
+  function chatterBadges(m) {
+    const out = [], now = Date.now();
+    const raider = raids.find(r => r.login === m.login && now - r.at < 30 * 60 * 1000);
+    if (m.firstMsg) out.push(['first', 'FIRST CHAT', 'First time chatting in your channel']);
+    if (raider) out.push(['raider', 'RAIDER', 'Raided you with their community']);
+    else if (!seenChatters.has(m.login) && !m.foreign) {
+      const r = raids.filter(x => now - x.at < 10 * 60 * 1000).pop();
+      if (r) out.push(['raidguest', 'RAID?', `New here since ${r.name}'s raid - probably came with it`]);
+    }
+    seenChatters.add(m.login);
+    return out;
+  }
   async function lookupAvatar(login) {
     try {
       const j = await fetch('https://api.ivr.fi/v2/twitch/user?login=' + encodeURIComponent(login)).then(r => r.json());
@@ -917,6 +984,27 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       ph.replaceWith(img);
     });
     const body = document.createElement('div');
+    if (m.sourceRoom) { // shared chat: the icon of the streamer whose chat this came from (hover for their name)
+      if (m.foreign) row.classList.add('foreign');
+      row.style.setProperty('--chan', m.foreign ? chanColor(m.sourceRoom) : 'var(--accent)');
+      const chip = document.createElement('span'); chip.className = 'chan';
+      body.appendChild(chip);
+      channelInfo(m.sourceRoom).then(info => {
+        chip.title = 'From ' + info.name + "'s chat"; chip.setAttribute('aria-label', chip.title);
+        if (info.logo) {
+          const cimg = document.createElement('img'); cimg.alt = '';
+          cimg.onerror = () => { cimg.remove(); chip.textContent = (info.name || '?')[0].toUpperCase(); };
+          cimg.src = info.logo; chip.appendChild(cimg);
+        } else chip.textContent = (info.name || '?')[0].toUpperCase();
+      });
+      if (m.foreign) addChannelOption(m.sourceRoom);
+    }
+    if (!m.lvl && m.login) for (const [cls, label, tip] of chatterBadges(m)) {
+      const b = document.createElement('span'); b.className = 'badge ' + cls; b.textContent = label; b.title = tip;
+      body.appendChild(b);
+      if (cls === 'first') row.classList.add('firstchat');
+      if (cls === 'raider' || cls === 'raidguest') row.classList.add('fromraid');
+    }
     const who = document.createElement('span'); who.className = 'who';
     who.textContent = m.name; who.style.color = m.color || '#9fa8ff';
     const time = document.createElement('span'); time.className = 'time';
@@ -949,6 +1037,40 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const atTop = list.scrollTop < 40;
     list.prepend(row);
     if (!atTop) list.scrollTop += row.offsetHeight; // don't yank the list while you're reading
+    while (list.children.length > MAX) list.lastChild.remove();
+    return row;
+  }
+
+  // A raid shows up in the log as its own highlighted entry. Clicking it pins it like a message.
+  function addRaid(r) {
+    $('empty')?.remove();
+    raids.push({ login: (r.login || '').toLowerCase(), name: r.name, at: Date.now() });
+    const n = Number(r.viewers) || 0;
+    const viewers = n === 1 ? '1 viewer' : n.toLocaleString() + ' viewers';
+    const row = document.createElement('div');
+    row.className = 'msg raid';
+    row.dataset.login = r.login;
+    row._msg = { id: '', login: r.login, name: r.name, color: r.color, text: `is raiding with ${viewers}!` };
+    const ph = document.createElement('div'); ph.className = 'ph';
+    row.appendChild(ph);
+    avatarFor(r.login).then(url => {
+      if (!url) return;
+      const img = document.createElement('img'); img.src = url; img.alt = '';
+      ph.replaceWith(img);
+    });
+    const body = document.createElement('div');
+    const tag = document.createElement('span'); tag.className = 'raidTag'; tag.textContent = 'RAID';
+    const title = document.createElement('span'); title.className = 'raidTitle'; title.textContent = `${r.name} is raiding with ${viewers}!`;
+    const time = document.createElement('span'); time.className = 'time';
+    time.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const hint = document.createElement('div'); hint.className = 'pinHint'; hint.textContent = 'Click to pin a welcome bubble on stream';
+    body.append(tag, title, time, hint);
+    row.appendChild(body);
+    row.addEventListener('click', () => highlight(row));
+    applyFilter(row);
+    const atTop = list.scrollTop < 40;
+    list.prepend(row);
+    if (!atTop) list.scrollTop += row.offsetHeight;
     while (list.children.length > MAX) list.lastChild.remove();
     return row;
   }
@@ -1671,9 +1793,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function applyFilter(row) {
     const q = $('filter').value.trim().toLowerCase();
     const m = row._msg;
-    row.style.display = !q || m.text.toLowerCase().includes(q) || m.name.toLowerCase().includes(q) ? '' : 'none';
+    const c = $('chatFilter').value;
+    const chatOk = c === 'all' || (c === 'mine' ? !m.foreign : (m.foreign && m.sourceRoom === c));
+    row.style.display = chatOk && (!q || m.text.toLowerCase().includes(q) || m.name.toLowerCase().includes(q)) ? '' : 'none';
   }
   $('filter').addEventListener('input', () => [...list.querySelectorAll('.msg')].forEach(applyFilter));
+  $('chatFilter').addEventListener('change', () => [...list.querySelectorAll('.msg')].forEach(applyFilter));
 
   // ---------- emotes: Twitch (marked in each chat message) + BetterTTV, FrankerFaceZ and 7TV ----------
   let emoteMap = new Map(), emoteRoom = null;
@@ -1781,10 +1906,17 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const login = p.prefix.split('!')[0];
         loadChannelEmotes(p.tags['room-id']);
         const parts = emoteParts(text, p.tags.emotes);
-        addMessage({ id: p.tags.id, userId: p.tags['user-id'], login, name: p.tags['display-name'] || login, color: p.tags.color, text, parts });
+        const src = p.tags['source-room-id'];
+        if (src) noteSharedRoom(src);
+        addMessage({ id: p.tags.id, userId: p.tags['user-id'], login, name: p.tags['display-name'] || login, color: p.tags.color, text, parts,
+          sourceRoom: src || '', foreign: !!src && src !== p.tags['room-id'], firstMsg: p.tags['first-msg'] === '1' });
       }
       else if (p.command === 'USERNOTICE') { // subs / resubs and watch streaks become "level up" lines
         const t = p.tags, kind = t['msg-id'];
+        if (kind === 'raid') { // someone raided your channel
+          const rl = t['msg-param-login'] || t.login || '';
+          addRaid({ login: rl, name: t['msg-param-displayName'] || t['display-name'] || rl, color: t.color, viewers: t['msg-param-viewerCount'] });
+        }
         let lvl = null;
         if (kind === 'sub' || kind === 'resub') lvl = { kind: 'sub', n: Math.max(1, parseInt(t['msg-param-cumulative-months'], 10) || 1) };
         else if (kind === 'viewermilestone' && t['msg-param-category'] === 'watch-streak') { const n = parseInt(t['msg-param-value'], 10); if (n > 0) lvl = { kind: 'streak', n }; }
@@ -1814,6 +1946,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     channel = $('channel').value.trim().toLowerCase().replace(/^#/, '') || 'otacat';
     emoteRoom = null; emoteChan = { ffz: [], bttv: [], stv: [] }; rebuildEmotes(); // the new channel's emotes load once chat joins
     localStorage.setItem('channel', channel);
+    $('chatFilter').value = 'all'; [...$('chatFilter').options].slice(2).forEach(o => o.remove());
     loadBroadcaster().then(renderAcct);
     list.innerHTML = '<div class="empty" id="empty">Waiting for chat messages…</div>';
     connect();
