@@ -463,7 +463,7 @@
     const bg = boxBg(), cols = [S.textColor, readableOn(RICH_COLORS[0], bg), readableOn(RICH_COLORS[1], bg)];
     meas.font = fontStr(fs);
     // first line of the message stays on the left; lines after it (2, 3, later pages) are centred
-    const centred = li => (rich.pg || 0) > 0 || li > 0, wrapsNow = lines.length > 1 || (rich.pg || 0) > 0;
+    const centred = li => rich.center || (rich.pg || 0) > 0 || li > 0, wrapsNow = rich.center || lines.length > 1 || (rich.pg || 0) > 0;
     const textW = Math.ceil(Math.max(0, ...lines.map(l => meas.measureText(l).width), wrapsNow ? rich.fullW || 0 : 0));
     const W = textW + sh + 2;
     const H = Math.max(lines.length, 1) * lh + sh + amp;
@@ -487,10 +487,10 @@
     });
     blit(textCv, low, c, W, H, sh, k);
   }
-  function startRich(hl) {
+  function startRich(hl, center) {
     stopRich();
     placeEmotes([], 1); // clear the last message's emotes off the screen
-    rich = { hl: Array.isArray(hl) ? hl : [], styleOf: new Map(), visible: [], lines: [] };
+    rich = { hl: Array.isArray(hl) ? hl : [], center: !!center, styleOf: new Map(), visible: [], lines: [] };
     const tick = () => { if (!rich) return; drawRich(); rich.timer = setTimeout(tick, 70); }; // ~14 fps: choppy on purpose
     tick();
   }
@@ -563,13 +563,35 @@
   const openSfx = () => [0, 1, 2, 3].forEach(i => tone(330 * Math.pow(1.26, i), i * 0.045, 0.06, S.vol * 0.8));
   // Level-up jingle: a quick rising arpeggio, then a bright held chord over a bass note (generated, no files)
   const JINGLE_S = 1.5;
-  function levelSfx() {
+  // Each kind has its own tune: follows get a bouncy "new party member" fanfare, subs a big shiny one,
+  // watch streaks (and anything else) the original level-up. All about 1.5 s, so the dock timing holds.
+  function levelSfx(kind) {
+    if (kind === 'follow') return followSfx();
+    if (kind === 'sub') return subSfx();
     const v = S.vol * 1.1, step = 0.075;
     [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * step, 0.11, v));
     const t = 7 * step + 0.04;
     [1047, 1319, 1568].forEach(f => tone(f, t, 0.75, v * 0.55));
     tone(1568, t + 0.12, 0.6, v * 0.35, 'square', 2093);
     tone(262, t, 0.8, v * 1.3, 'triangle');
+  }
+  function followSfx() { // hop-hop pickup, a quick climb, then a warm major chord with a little trill
+    const v = S.vol * 1.1;
+    [[392, 0], [392, 0.1], [523, 0.22], [587, 0.32], [659, 0.42], [784, 0.52]].forEach(([f, t]) => tone(f, t, 0.09, v, 'triangle'));
+    tone(196, 0, 0.12, v * 1.1, 'triangle'); tone(196, 0.22, 0.12, v * 1.1, 'triangle');
+    const t = 0.66;
+    [523, 659, 784].forEach(f => tone(f, t, 0.7, v * 0.5));
+    [1047, 1175, 1047, 1175, 1047].forEach((f, i) => tone(f, t + 0.06 + i * 0.07, 0.07, v * 0.45, 'square'));
+    tone(131, t, 0.75, v * 1.3, 'triangle');
+  }
+  function subSfx() { // two rising runs, then a big bright chord with a shimmer climbing over it
+    const v = S.vol * 1.1, step = 0.06;
+    [392, 494, 587, 784, 587, 784, 988, 1175].forEach((f, i) => tone(f, i * step + (i > 3 ? 0.05 : 0), 0.09, v));
+    tone(98, 0, 0.22, v * 1.2, 'triangle'); tone(147, 0.29, 0.2, v * 1.2, 'triangle');
+    const t = 8 * step + 0.1;
+    [784, 988, 1175, 1568].forEach(f => tone(f, t, 0.8, v * 0.45));
+    [1568, 1976, 2349, 3136].forEach((f, i) => tone(f, t + 0.08 + i * 0.09, 0.12, v * 0.28, 'sine'));
+    tone(196, t, 0.85, v * 1.3, 'triangle');
   }
   const closeSfx = () => [0, 1, 2].forEach(i => tone(660 / Math.pow(1.26, i), i * 0.045, 0.06, S.vol * 0.6));
 
@@ -658,7 +680,7 @@
     renderLines(tabName, [name], nc, S.nameSize, 1, nameOpt);
     renderLines(inName, [name], nc, S.nameSize, 1, nameOpt);
     win.classList.toggle('lvl', curLevel);
-    if (curLevel) startRich(msg.hl); else { stopRich(); renderLines(textCv, [], S.textColor, S.size); }
+    if (curLevel) startRich(msg.hl, msg.center); else { stopRich(); renderLines(textCv, [], S.textColor, S.size); }
     textwrap.style.minWidth = textwrap.style.minHeight = '0px';
     win.className = win.className.replace(/\b(opening|closing|done|hidden-content|show)\b/g, '').trim();
     win.classList.add('show', 'hidden-content', 'opening');
@@ -670,7 +692,7 @@
       const cs = getComputedStyle(win), padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight); // min-width doesn't count the padding
       win.style.minWidth = Math.ceil(tab.offsetLeft + tab.offsetWidth + 28 - padX) + 'px';
     }
-    if (curLevel) levelSfx(); else openSfx();
+    if (curLevel) levelSfx(msg.kind); else openSfx();
     let opened = false;
     const afterOpen = () => {
       if (opened || my !== token) return; opened = true;
@@ -808,7 +830,8 @@
     const lu = msg.levelUp, len = x => Array.from(x).length;
     const who = String(lu.who || msg.name || '').slice(0, 40), what = String(lu.what || '').slice(0, 80);
     const mid = typeof lu.mid === 'string' ? lu.mid.slice(0, 40) : ' has leveled up! '; // follows: "<who> joined the party!"
-    const pre = typeof lu.pre === 'string' ? lu.pre.slice(0, 60) : ''; // plain words before the name (follows)
+    const pre0 = typeof lu.pre === 'string' ? lu.pre.slice(0, 60).trim() : ''; // plain words before the name (follows)
+    const pre = pre0 ? pre0 + '\n' : ''; // ...on a line of their own, so the name starts on the next line
     let text = String(lu.text || '').slice(0, 200), hl = [];
     if (who && (what || pre)) { // only the name (gold) and the achievement (green, if any) hop; the rest stays still
       text = pre + who + mid + what;
@@ -816,7 +839,7 @@
       if (what) hl.push([len(text) - len(what), len(text), 2]);
     }
     else if (who && text.startsWith(who)) hl = [[0, len(who), 1]];
-    const first = { name: msg.name, login: msg.login, color: msg.color, avatar: '', text, lvl: true, hl, autoHold: msg.autoHold };
+    const first = { name: msg.name, login: msg.login, color: msg.color, avatar: '', text, lvl: true, hl, center: !!(pre || lu.center), kind: ['follow', 'sub', 'streak'].includes(lu.kind) ? lu.kind : (pre ? 'follow' : ''), autoHold: msg.autoHold }; // follows: every line centred
     const said = String(msg.text || '').trim() ? { ...msg, levelUp: undefined } : null;
     return [first, said];
   }
