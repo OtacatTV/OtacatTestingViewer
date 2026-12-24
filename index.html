@@ -27,10 +27,6 @@
   .msg .who { font-weight: 700; margin-right: 6px; }
   .msg .time { color: var(--muted); font-size: 11px; margin-left: 4px; }
   .msg .txt { overflow-wrap: anywhere; }
-  .msg.lvlrow { border-left: 3px solid #ffcc33; background: rgba(255, 204, 51, .07); }
-  .msg .lvl { color: #ffcc33; font-weight: 700; font-size: 12px; letter-spacing: .03em; }
-  .msg .txt:empty { display: none; }
-  .msg .txt img.emote { height: 1.9em; max-width: 7em; vertical-align: middle; margin: -0.3em 1px; object-fit: contain; }
   .empty { color: var(--muted); text-align: center; padding: 40px 10px; }
   .hint { font-size: 12px; color: var(--muted); }
   #setup { display: none; padding: 10px; background: #12142a; border-bottom: 1px solid var(--line); }
@@ -67,31 +63,6 @@
   body.modding .msg:hover .modbtns { display: flex; }
   .modbtns button { padding: 3px 8px; font-size: 12px; }
   .modbtns .danger { background: #5a1f2a; border-color: #8a3040; }
-  /* ---- touch gestures: tap = pin, swipe left = delete, swipe right = timeout, hold = ban ---- */
-  .msg { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  .msg.swiping { transition: none; }
-  .msg.settle { transition: transform .18s ease-out, background-color .18s; }
-  #list { overflow-x: hidden; }
-  .fxRow { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
-  .fxRow input { flex: 1; min-width: 0; font-size: 12px; }
-  .fxRow button { padding: 2px 8px; flex: none; }
-  .fxKind { font-size: 11px; color: var(--muted); width: 40px; flex: none; }
-  .fxOk { font-size: 13px; flex: none; min-width: 14px; font-weight: 700; }
-  #fxShadow { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; }
-  /* the panel that appears in the gap a swiped row leaves behind (sized from JS) */
-  .msg .swipeTag { display: none; position: absolute; top: 0; bottom: 0; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
-    border-radius: 8px; font-weight: 700; font-size: 14px; pointer-events: none; opacity: .65; }
-  .msg.swipe-del .swipeTag, .msg.swipe-to .swipeTag { display: flex; }
-  .msg.swipe-del .swipeTag { background: #8a2236; color: #fff; }
-  .msg.swipe-to .swipeTag { background: #9a5a0e; color: #fff; }
-  .msg.swipe-ready .swipeTag { opacity: 1; }
-  .msg.holding { background: #2b1a2e; }
-  .banAsk { display: none; position: absolute; inset: 0; z-index: 2; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 10px;
-    background: linear-gradient(90deg, rgba(14,15,26,.55), rgba(40,8,16,.95) 45%); border-radius: 8px; }
-  .msg.banask .banAsk { display: flex; }
-  .banAsk button { padding: 10px 16px; font-size: 15px; }
-  .banAsk .ban { background: #b3263c; border-color: #e0405a; font-weight: 700; }
-  @media (hover: none) { .modbtns { display: none !important; } } /* touch screens use the gestures instead */
   #acct.in { border-color: #3c6; }
   #sendBar { display: none; gap: 6px; padding: 8px; background: var(--panel); border-top: 1px solid var(--line); }
   body.modding #sendBar { display: flex; }
@@ -116,6 +87,25 @@
   .qrCard canvas { width: 100%; max-width: 320px; height: auto; background: #fff; border-radius: 8px; image-rendering: pixelated; }
   .qrCard p { margin: 10px 0 0; font-size: 13px; }
   .qrCard button { margin-top: 12px; }
+  #chatFilter { background: #0b0c18; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; max-width: 170px; }
+  .msg.foreign { border-left: 4px solid var(--chan, #888); padding-left: 6px; }
+  .chan { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 6px;
+    border-radius: 50%; box-shadow: 0 0 0 2px var(--chan, #888); background: #23264a; overflow: hidden;
+    vertical-align: -5px; font-size: 11px; font-weight: 700; color: var(--chan, #888); }
+  .chan img { width: 100%; height: 100%; object-fit: cover; }
+  .badge { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+    letter-spacing: .4px; vertical-align: 1px; color: #0e0f1a; }
+  .badge.first { background: #4dd4ac; }
+  .badge.raider { background: var(--accent); }
+  .badge.raidguest { background: rgba(255,216,74,.25); color: var(--accent); border: 1px solid rgba(255,216,74,.6); }
+  .msg.firstchat { background: rgba(77,212,172,.10); box-shadow: inset 3px 0 0 #4dd4ac; }
+  .msg.fromraid { background: rgba(255,216,74,.08); box-shadow: inset 3px 0 0 var(--accent); }
+  .msg.raid { background: linear-gradient(90deg, rgba(255,216,74,.16), rgba(255,216,74,.04)); border: 1px solid rgba(255,216,74,.55); }
+  .msg.raid:hover { border-color: var(--accent); }
+  .msg.raid .raidTitle { font-weight: 700; color: var(--accent); }
+  .msg.raid .raidTag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: var(--accent);
+    color: #0e0f1a; font-size: 11px; font-weight: 800; letter-spacing: .5px; vertical-align: 1px; }
+  .msg.raid .pinHint { font-size: 12px; color: var(--muted); }
   .styleBtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
 </head>
@@ -123,7 +113,7 @@
 <div id="mini">
   <button id="expand" title="Show controls">▼ Controls</button>
   <span><span class="dot" id="chatDot2"></span><span class="dot" id="ovDot2"></span></span>
-  <span class="hint" style="flex:1">Click a message to put it on stream.</span>
+  <span id="sharedStatus2" class="hint" style="flex:1">Click a message to put it on stream.</span>
   <button id="hide2" class="hide">Hide bubble</button>
 </div>
 <div id="top">
@@ -132,6 +122,7 @@
   <h1>▶ CHAT HIGHLIGHTER</h1>
   <input id="channel" placeholder="channel" title="Twitch channel">
   <input id="filter" placeholder="Filter messages or names…">
+  <select id="chatFilter" title="Which chat to show (for Stream Together)"><option value="all">All chats</option><option value="mine">My chat only</option></select>
   <button id="test" title="Send a test message to the overlay">Test</button>
   <button id="hide" class="hide" title="Close the speech bubble on stream">Hide bubble</button>
   <button id="styleToggle" title="Change how the bubble looks">🎨 Style</button>
@@ -139,20 +130,6 @@
   <button id="acct" title="Log in to delete, time out and ban from here">🛡 Log in to moderate</button>
 </header>
 <div id="setup">
-  <div id="tabletOnly" style="display:none">
-    <h4>Pair this tablet with your OBS dock</h4>
-    <ol>
-      <li>On the PC, in the OBS dock: <b>⚙ Setup → Using a tablet → Show QR</b>, and scan it with this tablet's camera.</li>
-      <li>Or type the dock's pairing code here:</li>
-    </ol>
-    <div class="row">
-      <input id="pairInput" placeholder="Pairing code, e.g. ABCD-2345" autocomplete="off" autocapitalize="characters" spellcheck="false">
-      <button id="pairSave">Pair</button>
-    </div>
-    <p id="pairInfo" class="hint">Not paired yet.</p>
-    <p class="hint">Keep OBS open with the Chat Highlighter dock: the tablet sends each pin to the dock, and the dock puts it on stream.</p>
-  </div>
-  <div id="dockOnly">
   <h4>1 · Connect to OBS</h4>
   <ol>
     <li>In OBS: <b>Tools → WebSocket Server Settings</b>, tick <b>Enable WebSocket server</b> and <b>Enable Authentication</b>, then click <b>Apply</b>.</li>
@@ -173,64 +150,9 @@
 
   <h4>3 · Using a tablet too (optional)</h4>
   <ol>
-    <li>Press <b>Show QR</b> and scan it with the tablet's camera. The tablet opens the panel and pairs with this dock.</li>
-    <li>From then on: open OBS, open the panel on the tablet. Pins go tablet → this dock → stream (over your Wi-Fi when it can).</li>
+    <li>In OBS: <b>Tools → Scripts → +</b> and choose <b>otacat_tablet.py</b> from this folder. (If OBS asks, set <b>Python Settings</b> to your Python folder first.)</li>
+    <li>The Scripts window shows an address like <b>http://192.168.1.2:8088</b>. Open it on the tablet, bookmark it, and enter the same OBS password there once.</li>
   </ol>
-  <label class="hint" for="tabletBase">Tablet page address (your GitHub Pages site)</label>
-  <div class="row"><input id="tabletBase" autocomplete="off" spellcheck="false"></div>
-  <div class="acctRow">
-    <button id="pairQr">📱 Show QR</button>
-    <button id="pairCopy">Copy tablet link</button>
-    <button id="pairNew" title="Unpairs every tablet that has the old code">New pairing code</button>
-    <span class="hint">Pairing code: <b id="pairCode"></b></span>
-  </div>
-  <p id="tabletInfo" class="hint">Tablet link starting…</p>
-
-  <h4>⚡ Switch on with the bubble (optional)</h4>
-  <ol>
-    <li>Filters and sources listed here turn <b>on</b> when a message is pinned and <b>off</b> once the bubble has closed, so they cost nothing while it's hidden.</li>
-    <li><b>Filter</b>: the source it sits on + the filter's name. <b>Source</b>: the scene (or group) + the source's name. Names must match OBS exactly.</li>
-    <li>Hiding the overlay's own source? In its Properties, leave <b>Shutdown source when not visible</b> unticked.</li>
-  </ol>
-  <div id="fxList"></div>
-  <div class="acctRow">
-    <button id="fxAddFilter">+ Filter</button>
-    <button id="fxAddSource">+ Source</button>
-    <button id="fxCheck">Check with OBS</button>
-  </div>
-  <p id="fxInfo" class="hint"></p>
-  <datalist id="dlSources"></datalist><datalist id="dlScenes"></datalist>
-
-  <h4>🤖 Auto-pin (optional)</h4>
-  <ol>
-    <li>Ticked ones pin themselves the moment they happen, in the level-up box. If something is already on screen they wait their turn and play one after another (up to 10 waiting), so they never cut off a message you pinned.</li>
-    <li><b>Follows</b> come from <b>Streamer.bot</b> (if it's running on this PC) or from the Twitch login in step 4 (as the channel's owner or a mod). Subs and watch streaks always come from chat.</li>
-  </ol>
-  <div class="acctRow">
-    <label class="hint"><input type="checkbox" id="autoSub"> Subs &amp; resubs</label>
-    <label class="hint"><input type="checkbox" id="autoStreak"> Watch streaks</label>
-    <label class="hint"><input type="checkbox" id="autoFollow"> Follows</label>
-    <button id="autoTest" title="Queues a pretend sub, watch streak and follow">Test the line</button>
-  </div>
-  <div class="acctRow">
-    <label class="hint">Follows come from
-      <select id="followSrc"><option value="sb">Streamer.bot</option><option value="twitch">Twitch login (step 4)</option></select>
-    </label>
-  </div>
-  <div id="sbBox">
-    <ol>
-      <li>In Streamer.bot: <b>Servers/Clients → WebSocket Server</b>. Tick <b>Auto Start</b>, leave Address <code>127.0.0.1</code>, Port <code>8080</code>, Endpoint <code>/</code>, then click <b>Start Server</b>.</li>
-      <li>Its Twitch account must be connected as the broadcaster (<b>Platforms → Twitch → Accounts</b>) so it hears follows.</li>
-      <li>Using a password there (<b>Authentication</b> ticked)? Type the same one below. Then click <b>Connect</b>.</li>
-    </ol>
-    <div class="row">
-      <input id="sbPort" placeholder="Port" value="8080" style="max-width:80px" inputmode="numeric" title="Streamer.bot WebSocket Server port">
-      <input id="sbPass" type="password" placeholder="Streamer.bot password (if set)" autocomplete="off">
-      <button id="sbSave">Connect</button>
-    </div>
-  </div>
-  <p id="autoInfo" class="hint"></p>
-  </div>
 
   <h4 id="modSetup">4 · Moderating from this dock (optional)</h4>
   <ol>
@@ -251,7 +173,11 @@
     </label>
   </div>
   <div id="codeBox" style="display:none"></div>
-  <p class="hint" id="savedNote">Your login and OBS password are saved only in this dock on this PC.</p>
+  <p class="hint">Your login and OBS password are saved only in this dock on this PC.</p>
+  <p class="hint">Dock version 2026-12-24c (shared-chat icons + status + diagnostics)</p>
+  <h4>Diagnostics</h4>
+  <p class="hint">What Twitch sent for the last few chat messages (shared-chat info shows as <b>source-room-id</b>).</p>
+  <textarea id="diag" rows="6" readonly spellcheck="false" style="width:100%;box-sizing:border-box;background:#0b0c18;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font:11px Consolas,monospace"></textarea>
 </div>
 <div id="style">
   <div id="previewWrap"><iframe id="previewFrame" src="overlay.html#preview" title="Preview" allow="autoplay"></iframe></div>
@@ -260,7 +186,6 @@
     <button id="replay">↻ Replay preview</button>
     <button id="replaySound">🔊 Replay with sound</button>
     <button id="sendTest">Show test on stream</button>
-    <button id="sendTestLvl" title="A pretend resub with a message: level-up bubble + jingle, then the message">⬆ Test level-up</button>
     <button id="resetStyle">Reset to defaults</button>
     <button id="backupToggle">💾 Back up / restore</button>
   </div>
@@ -282,29 +207,14 @@
 <div class="status">
   <span><span class="dot" id="chatDot"></span><span id="chatStatus">Connecting to chat…</span></span>
   <span><span class="dot" id="ovDot"></span><span id="ovStatus">Connecting to OBS…</span></span>
-  <span id="tabWrap"><span class="dot" id="tabDot"></span><span id="tabStatus">Tablet link starting…</span></span>
+  <span id="sharedStatus" class="hint" title="Whether Twitch is sending shared-chat (Stream Together) info">Shared chat: not seen yet</span>
   <span class="hint">Click a message to put it on stream.</span>
 </div>
 </div>
 <div id="list"><div class="empty" id="empty">Waiting for chat messages…</div></div>
 <form id="sendBar"><input id="chatInput" maxlength="500" placeholder="Send a message to chat…" autocomplete="off"><button>Send</button></form>
 <div id="toast" role="status"></div>
-<div id="qrModal" role="dialog" aria-label="QR code for your tablet">
-  <div class="qrCard">
-    <canvas id="qrCanvas" width="320" height="320"></canvas>
-    <p><b>Scan this with your tablet's camera.</b> It opens the panel already paired with this dock.</p>
-    <p class="hint">It contains your pairing code - anyone with it can put messages on your stream, so don't show it on stream.</p>
-    <button id="qrClose">Close</button>
-  </div>
-</div>
 
-<!-- QR Code Generator by Kazuhiko Arase (MIT license), built in so no outside script is loaded -->
-<script>
-// Copyright (c) 2009 Kazuhiko Arase
-// Licensed under the MIT license:
-//  http://www.opensource.org/licenses/mit-license.php
-var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(o*r,n*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}(function(){return qrcode});
-</script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -315,6 +225,47 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
   // ---------- avatars (looked up online, cached) ----------
   const avatars = new Map();
+
+  // ---------- Stream Together: which channel's chat a message came from ----------
+  // Twitch tags shared-chat messages with source-room-id (the channel the chatter is in).
+  let myRoomId = '';
+  const channels = new Map(); // room id -> Promise<{ login, name, logo }>
+  function channelInfo(id) {
+    if (!channels.has(id)) channels.set(id, (async () => {
+      try {
+        const j = await fetch('https://api.ivr.fi/v2/twitch/user?id=' + encodeURIComponent(id)).then(r => r.json());
+        if (Array.isArray(j) && j[0]) return { login: j[0].login, name: j[0].displayName || j[0].login, logo: j[0].logo || '' };
+      } catch {}
+      return { login: '', name: 'Other chat', logo: '' };
+    })());
+    return channels.get(id);
+  }
+  const CHAN_COLORS = ['#ff9f43', '#4dd4ac', '#ff6b9a', '#6fb7ff', '#c79bff', '#f5d76e', '#7bed9f', '#ff7f50'];
+  const chanColor = id => CHAN_COLORS[[...String(id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % CHAN_COLORS.length];
+  // Diagnostics: the Twitch tags of the last few messages, shown in Setup
+  const diagLines = [];
+  function diagLog(p) {
+    const t = p.tags, login = p.prefix.split('!')[0];
+    const keep = ['room-id', 'source-room-id', 'source-id', 'source-only', 'first-msg', 'msg-id'].filter(k => k in t).map(k => `${k}=${t[k]}`);
+    diagLines.unshift(`${new Date().toLocaleTimeString()}  ${login}  ${keep.join('  ') || '(no tags)'}`);
+    diagLines.length = Math.min(diagLines.length, 8);
+    $('diag').value = diagLines.join('\n');
+  }
+  // Status: is Twitch actually sending shared-chat info? (shows which chats it has seen)
+  const sharedRooms = new Set();
+  async function noteSharedRoom(id) {
+    if (sharedRooms.has(id)) return;
+    sharedRooms.add(id);
+    const names = await Promise.all([...sharedRooms].map(async r => '#' + ((await channelInfo(r)).login || r)));
+    const text = 'Shared chat: on (' + names.join(', ') + ')';
+    $('sharedStatus').textContent = text; $('sharedStatus2').textContent = text;
+  }
+  async function addChannelOption(id) {
+    if ($('chatFilter').querySelector(`option[value="${CSS.escape(id)}"]`)) return;
+    const opt = new Option('#…', id); $('chatFilter').add(opt);
+    const info = await channelInfo(id); opt.textContent = 'Only #' + (info.login || info.name);
+  }
+
   async function lookupAvatar(login) {
     try {
       const j = await fetch('https://api.ivr.fi/v2/twitch/user?login=' + encodeURIComponent(login)).then(r => r.json());
@@ -334,10 +285,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   // ---------- connection to OBS (its built-in WebSocket server, on this PC) ----------
   // Each pin goes to OBS, and OBS hands it to the overlay browser source
   // (obs-browser "emit_event" -> a window event in the overlay). Nothing leaves your PC.
-  // In the OBS dock this page is a local file, so OBS is on this PC. (If it's ever served over plain
-  // http from another PC on the network, OBS is assumed to be at that PC's address.)
-  // Opened from a website (GitHub Pages) = the tablet panel. ?mode=tablet forces it, for testing.
-  const TABLET = location.protocol === 'https:' || /[?&]mode=tablet\b/.test(location.search);
+  // In the OBS dock this page is a local file, so OBS is on this PC. On the tablet the page comes
+  // from the OBS script (http://<your PC>:8088), so OBS is at that same address.
   const OBS_HOST = location.protocol === 'http:' && !['localhost', '127.0.0.1', ''].includes(location.hostname)
     ? location.hostname : '127.0.0.1';
   let obsCfg = { port: 4455, pass: '' };
@@ -396,9 +345,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         ws.send(JSON.stringify({ op: 1, d }));
       } else if (m.op === 2) { // Identified
         obsReadyFlag = true; updateLink();
-        fxOnConnect();
       } else if (m.op === 7 && obsReqs.has(m.d.requestId)) {
-        obsReqs.get(m.d.requestId)(m.d.requestStatus || {}, m.d.responseData || {});
+        obsReqs.get(m.d.requestId)(m.d.requestStatus || {});
         obsReqs.delete(m.d.requestId);
       }
     };
@@ -422,471 +370,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   };
   $('obsPass').value = obsCfg.pass || ''; $('obsPort').value = obsCfg.port;
   $('setupToggle').onclick = () => $('setup').classList.toggle('open');
-  if (!TABLET) {
-    if (!obsCfg.pass) setTimeout(() => $('setup').classList.add('open')); // first time: show setup
-    obsConnect();
-  }
+  if (!obsCfg.pass) setTimeout(() => $('setup').classList.add('open')); // first time: show setup
+  obsConnect();
 
-  // ======================================================================================
-  // Tablet link. The same index.html runs in two places:
-  //  - DOCK: the local file inside OBS. Talks to OBS, and also answers tablets.
-  //  - TABLET: this page opened from your GitHub Pages site on another device. It never
-  //    talks to OBS (browsers block that from https); it sends each pin to the dock instead.
-  // The dock and tablet find each other through PeerJS's free matchmaking server (only the
-  // connection details pass through it), then talk directly over your Wi-Fi with WebRTC.
-  // ======================================================================================
-  const PEER_SERVER = 'wss://0.peerjs.com/peerjs';
-  const ICE = { iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    // PeerJS's free relay: only used if a direct Wi-Fi connection is blocked
-    { urls: ['turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
-  ] };
-  const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I mix-ups
-  const randStr = (n, chars = 'abcdefghijklmnopqrstuvwxyz0123456789') =>
-    Array.from(crypto.getRandomValues(new Uint8Array(n)), b => chars[b % chars.length]).join('');
-  const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const showCode = c => c.slice(0, 4) + '-' + c.slice(4);
-  async function dockPeerId(code) { // scrambled, so the pairing code itself never leaves your devices
-    const bytes = new TextEncoder().encode('otacat-dock:' + code);
-    const h = window.crypto?.subtle ? new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)) : sha256Fallback(bytes);
-    return 'otacat-dock-' + Array.from(h.slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
-  }
-  function gathered(conn, ms = 2500) { // wait until all connection routes are known, so one message carries them all
-    return new Promise(res => {
-      if (conn.iceGatheringState === 'complete') return res();
-      const t = setTimeout(res, ms);
-      conn.addEventListener('icegatheringstatechange', () => { if (conn.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
-    });
-  }
-  // Raw PeerJS signalling. The server kicks anyone whose messages aren't shaped like PeerJS's own,
-  // so OFFER/ANSWER payloads use its format: { sdp: { type, sdp }, type: 'data', connectionId, ... }.
-  function peerSignal(id, token, onMsg, onState) {
-    let ws = null, hb = null, ready = false, tries = 0, stopped = false, retryT = null;
-    function open() {
-      ready = false;
-      try { ws = new WebSocket(`${PEER_SERVER}?key=peerjs&id=${encodeURIComponent(id)}&token=${encodeURIComponent(token)}&version=1.5.4`); }
-      catch { return retry(); }
-      const me = ws;
-      ws.onmessage = e => {
-        let m; try { m = JSON.parse(e.data); } catch { return; }
-        if (m.type === 'OPEN') { ready = true; tries = 0; onState('open'); }
-        else if (m.type === 'ID-TAKEN' || m.type === 'ERROR') onState(m.type);
-        else onMsg(m);
-      };
-      ws.onopen = () => { clearInterval(hb); hb = setInterval(() => { try { me.send('{"type":"HEARTBEAT"}'); } catch {} }, 5000); };
-      ws.onclose = () => { if (ws !== me) return; clearInterval(hb); ready = false; if (!stopped) { onState('closed'); retry(); } };
-      ws.onerror = () => {};
-    }
-    function retry() { clearTimeout(retryT); retryT = setTimeout(open, Math.min(30000, 2000 * Math.pow(2, tries++))); }
-    open();
-    return {
-      ready: () => ready && ws && ws.readyState === 1,
-      send: (type, dst, payload) => { if (!(ready && ws.readyState === 1)) return false; ws.send(JSON.stringify({ type, dst, payload })); return true; },
-      close: () => { stopped = true; clearTimeout(retryT); clearInterval(hb); try { ws.close(); } catch {} },
-    };
-  }
-  const setTabLight = (on, text) => { $('tabDot').classList.toggle('on', on); $('tabStatus').textContent = text; };
-
-  // ---------- DOCK side: answer tablets and pass their pins to OBS ----------
-  let pairCode = cleanCode(localStorage.getItem('pairCode'));
-  const DEFAULT_TABLET_BASE = 'https://otacattv.github.io/OtacatTestingViewer/';
-  const tablets = new Map(); // tablet's PeerJS id -> { conn, ch }
-  let dockSig = null, dockSigState = 'starting';
-  const tabletLink = () => {
-    let b = ($('tabletBase').value.trim() || DEFAULT_TABLET_BASE).replace(/[#?].*$/, '');
-    if (!b.endsWith('/') && !/\.html$/i.test(b)) b += '/';
-    return b + '#pair=' + pairCode;
-  };
-  function renderDock() {
-    const n = [...tablets.values()].filter(t => t.ch && t.ch.readyState === 'open').length;
-    let text;
-    if (n) text = n === 1 ? '📱 Tablet connected' : `📱 ${n} tablets connected`;
-    else if (dockSigState === 'open') text = 'Tablet link ready - no tablet connected';
-    else if (dockSigState === 'ID-TAKEN') text = 'Tablet link: this pairing code is in use by another open copy of this panel - close it, or press New pairing code.';
-    else text = 'Tablet link: reaching the PeerJS server… (needs internet)';
-    $('tabletInfo').textContent = text;
-    setTabLight(n > 0, n ? text : dockSigState === 'open' ? 'No tablet' : 'Tablet link offline');
-  }
-  function dropTablet(src, entry) {
-    if (tablets.get(src) !== entry) return;
-    tablets.delete(src);
-    try { entry.ch?.close(); entry.conn.close(); } catch {}
-    renderDock();
-  }
-  async function answerTablet(m) {
-    const p = m.payload || {}, src = m.src;
-    const sdp = p.sdp && p.sdp.type === 'offer' ? p.sdp.sdp : null;
-    if (typeof src !== 'string' || typeof sdp !== 'string' || sdp.length > 12000 || typeof p.connectionId !== 'string') return;
-    const old = tablets.get(src); if (old) dropTablet(src, old);
-    if (tablets.size >= 6) { const [k, v] = tablets.entries().next().value; dropTablet(k, v); }
-    const conn = new RTCPeerConnection(ICE), entry = { conn, ch: null };
-    tablets.set(src, entry);
-    conn.ondatachannel = e => {
-      const ch = entry.ch = e.channel;
-      ch.onopen = renderDock;
-      ch.onclose = () => dropTablet(src, entry);
-      ch.onmessage = ev => onTabletMessage(ch, ev.data);
-      if (ch.readyState === 'open') renderDock();
-    };
-    conn.onconnectionstatechange = () => { if (['failed', 'closed'].includes(conn.connectionState)) dropTablet(src, entry); };
-    try {
-      await conn.setRemoteDescription({ type: 'offer', sdp });
-      await conn.setLocalDescription(await conn.createAnswer());
-      await gathered(conn);
-      if (tablets.get(src) !== entry) return;
-      dockSig.send('ANSWER', src, { sdp: { type: 'answer', sdp: conn.localDescription.sdp }, type: 'data', connectionId: p.connectionId, browser: 'chrome' });
-    } catch { dropTablet(src, entry); }
-  }
-  async function onTabletMessage(ch, data) {
-    let cmd; try { cmd = JSON.parse(data); } catch { return; }
-    if (!cmd || typeof cmd !== 'object') return;
-    const reply = o => { try { ch.send(JSON.stringify(o)); } catch {} };
-    if (cmd.type === 'ping') return reply({ type: 'pong', obs: obsReady() });
-    if (cmd.type !== 'show' && cmd.type !== 'hide') return;
-    const out = { type: cmd.type };
-    if (cmd.type === 'show') { out.msg = cmd.msg; if (cmd.settings && typeof cmd.settings === 'object') out.settings = cmd.settings; }
-    try { await publish(out); reply({ type: 'ack', id: cmd.id, ok: true }); }
-    catch (e) { reply({ type: 'ack', id: cmd.id, ok: false, err: e.message }); }
-  }
-  async function startDockLink() {
-    dockSig?.close(); dockSig = null;
-    for (const [k, v] of [...tablets]) dropTablet(k, v);
-    dockSigState = 'starting'; renderDock();
-    if (!window.RTCPeerConnection || !window.WebSocket) { $('tabletInfo').textContent = "Tablet link: this OBS dock can't do WebRTC."; return; }
-    let token = localStorage.getItem('peerToken');
-    if (!token) { token = randStr(16); localStorage.setItem('peerToken', token); } // same token after a reload = we get our name back
-    const id = await dockPeerId(pairCode);
-    dockSig = peerSignal(id, token, m => {
-      if (m.type === 'OFFER' && m.payload && m.payload.metadata && m.payload.metadata.app === 'otacat') answerTablet(m);
-    }, st => { dockSigState = st; renderDock(); });
-  }
-  function drawQr(text) {
-    const q = qrcode(0, 'M'); q.addData(text, 'Byte'); q.make();
-    const n = q.getModuleCount(), quiet = 4, cv = $('qrCanvas');
-    const cell = Math.max(2, Math.floor(320 / (n + quiet * 2)));
-    cv.width = cv.height = cell * (n + quiet * 2);
-    const ctx = cv.getContext('2d');
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#000';
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
-  }
-  let qrTimer;
-  if (!TABLET) {
-    if (pairCode.length !== 8) { pairCode = randStr(8, CODE_CHARS); localStorage.setItem('pairCode', pairCode); }
-    $('pairCode').textContent = showCode(pairCode);
-    $('tabletBase').value = localStorage.getItem('tabletBase') || DEFAULT_TABLET_BASE;
-    $('tabletBase').onchange = () => localStorage.setItem('tabletBase', $('tabletBase').value.trim());
-    $('pairQr').onclick = () => {
-      drawQr(tabletLink()); $('qrModal').classList.add('open');
-      clearTimeout(qrTimer); qrTimer = setTimeout(() => $('qrModal').classList.remove('open'), 120000); // hides itself after 2 minutes
-    };
-    $('qrClose').onclick = () => { clearTimeout(qrTimer); $('qrModal').classList.remove('open'); };
-    $('pairCopy').onclick = () => {
-      const t = tabletLink();
-      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Tablet link copied'), () => prompt('Copy this link:', t));
-    };
-    $('pairNew').onclick = () => {
-      pairCode = randStr(8, CODE_CHARS); localStorage.setItem('pairCode', pairCode);
-      $('pairCode').textContent = showCode(pairCode);
-      startDockLink(); toast('New pairing code - scan the new QR on your tablet');
-    };
-    startDockLink();
-  }
-
-  // ---------- TABLET side: send pins to the dock ----------
-  let tabSig = null, pc = null, dc = null, cid = '', tabRetry = null, tabWatch = null, backoff = 3000, lastPong = 0, dockObs = true;
-  const tabWaiting = new Map();
-  const tabOpen = () => dc && dc.readyState === 'open';
-  function tabStatus(text, on = tabOpen()) {
-    $('pairInfo').textContent = text;
-    $('ovDot').classList.toggle('on', on); $('ovStatus').textContent = text;
-  }
-  function stopPc() { clearTimeout(tabWatch); const c = pc, d = dc; pc = dc = null; try { d?.close(); c?.close(); } catch {} }
-  function scheduleTab(ms = backoff) {
-    clearTimeout(tabRetry); tabRetry = setTimeout(tabConnect, ms);
-    backoff = Math.min(backoff * 2, 30000);
-  }
-  function tabDead(why) { if (!pc) return; stopPc(); tabStatus(why || 'Lost the OBS dock - reconnecting…', false); scheduleTab(2000); }
-  async function tabConnect() {
-    clearTimeout(tabRetry);
-    if (!pairCode) { tabStatus('Not paired yet - scan the QR from the OBS dock (⚙ Setup).', false); return; }
-    if (tabOpen()) return;
-    stopPc();
-    if (!tabSig) tabSig = peerSignal('otacat-tab-' + randStr(12), randStr(16), onTabSignal, st => {
-      if (st === 'open' && !pc && !tabOpen()) tabConnect();
-      else if (st !== 'open' && !tabOpen()) tabStatus('Reaching the PeerJS server… (needs internet)', false);
-    });
-    const conn = pc = new RTCPeerConnection(ICE);
-    const chan = dc = conn.createDataChannel('otacat');
-    const myCid = cid = 'dc_' + randStr(10);
-    chan.onopen = () => {
-      if (dc !== chan) return;
-      clearTimeout(tabWatch); backoff = 3000; lastPong = Date.now();
-      tabStatus('Linked to the OBS dock', true);
-      try { chan.send('{"type":"ping"}'); } catch {}
-    };
-    chan.onclose = () => { if (dc === chan) tabDead(); };
-    chan.onmessage = e => {
-      let d; try { d = JSON.parse(e.data); } catch { return; }
-      lastPong = Date.now();
-      if (d.type === 'pong' && dockObs !== !!d.obs) { dockObs = !!d.obs; tabStatus(dockObs ? 'Linked to the OBS dock' : "Linked to the dock, but the dock isn't connected to OBS", true); }
-      if (d.type === 'ack' && tabWaiting.has(d.id)) { tabWaiting.get(d.id)(d); tabWaiting.delete(d.id); }
-    };
-    conn.onconnectionstatechange = () => {
-      if (pc !== conn) return;
-      if (conn.connectionState === 'connecting') tabStatus('The dock answered - connecting…', false);
-      if (conn.connectionState === 'failed') tabDead("The dock answered, but the connection was blocked - retrying…");
-    };
-    try {
-      await conn.setLocalDescription(await conn.createOffer());
-      await gathered(conn);
-      for (let i = 0; i < 50 && pc === conn && !tabSig.ready(); i++) await new Promise(r => setTimeout(r, 200)); // up to 10s
-      if (pc !== conn) return;
-      if (!tabSig.ready()) { stopPc(); tabStatus("Can't reach the PeerJS server - is this device online?", false); return scheduleTab(); }
-      tabSig.send('OFFER', await dockPeerId(pairCode), { sdp: { type: 'offer', sdp: conn.localDescription.sdp }, type: 'data',
-        connectionId: myCid, label: 'otacat', reliable: true, serialization: 'raw', browser: 'chrome', metadata: { app: 'otacat' } });
-      tabStatus('Looking for the OBS dock…', false);
-      tabWatch = setTimeout(() => { if (pc === conn && !tabOpen()) { stopPc(); tabStatus("The OBS dock didn't answer - is OBS open with the Chat Highlighter dock?", false); scheduleTab(); } }, 15000);
-    } catch { if (pc === conn) { stopPc(); tabStatus("Couldn't start a connection on this device - retrying…", false); scheduleTab(); } }
-  }
-  function onTabSignal(m) {
-    if (m.type === 'ANSWER' && pc && m.payload && m.payload.connectionId === cid && !pc.currentRemoteDescription && m.payload.sdp) {
-      pc.setRemoteDescription({ type: 'answer', sdp: m.payload.sdp.sdp }).then(() => tabStatus('The dock answered - connecting…', false)).catch(() => {});
-    }
-    if (m.type === 'EXPIRE' && pc && !pc.currentRemoteDescription) { // nobody is listening under that pairing code
-      stopPc(); tabStatus("The OBS dock isn't online - open OBS (with the Chat Highlighter dock). Retrying…", false); scheduleTab();
-    }
-  }
-  async function publishViaDock(cmd) {
-    if (!tabOpen()) throw new Error('not-connected');
-    cmd.id = Date.now().toString(36) + randStr(6);
-    const ack = await new Promise(resolve => {
-      tabWaiting.set(cmd.id, resolve);
-      try { dc.send(JSON.stringify(cmd)); } catch { tabWaiting.delete(cmd.id); return resolve({ ok: false, err: 'not-connected' }); }
-      setTimeout(() => { if (tabWaiting.has(cmd.id)) { tabWaiting.delete(cmd.id); resolve({ ok: false, err: 'The dock did not reply' }); } }, 5000);
-    });
-    if (!ack.ok) throw new Error(ack.err === 'not-connected' ? 'dock-no-obs' : ack.err || 'failed');
-  }
-  if (TABLET) {
-    // tablet layout: hide the OBS-only setup, show pairing
-    $('dockOnly').style.display = 'none'; $('tabletOnly').style.display = ''; $('tabWrap').style.display = 'none';
-    $('setupToggle').title = 'Pairing and moderation setup';
-    $('modSetup').textContent = 'Moderating from this tablet (optional)';
-    $('savedNote').textContent = 'Your pairing code and Twitch login are saved only on this tablet.';
-    const hp = new URLSearchParams(location.hash.slice(1));
-    if (hp.has('pair')) {
-      const c = cleanCode(hp.get('pair'));
-      if (c.length === 8) { pairCode = c; localStorage.setItem('pairCode', c); }
-      history.replaceState(null, '', location.pathname + location.search); // keep the code out of the address bar
-    }
-    if (pairCode.length !== 8) pairCode = '';
-    $('pairInput').value = pairCode ? showCode(pairCode) : '';
-    $('pairSave').onclick = () => {
-      const c = cleanCode($('pairInput').value);
-      if (c.length !== 8) return tabStatus('A pairing code has 8 letters/numbers, like ABCD-2345.', false);
-      pairCode = c; localStorage.setItem('pairCode', c); $('pairInput').value = showCode(c);
-      backoff = 3000; stopPc(); tabConnect();
-    };
-    if (!pairCode) setTimeout(() => $('setup').classList.add('open'));
-    // heartbeat: notice quickly when OBS closes or the dock reloads
-    setInterval(() => {
-      if (!tabOpen()) return;
-      if (Date.now() - lastPong > 12000) return tabDead();
-      try { dc.send('{"type":"ping"}'); } catch {}
-    }, 4000);
-    // tablets sleep: reconnect straight away when it wakes up
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && !tabOpen()) { backoff = 3000; tabConnect(); }
-    });
-    tabConnect();
-  }
-
-  // ---------- filters / sources that switch on with the bubble (dock only) ----------
-  // A pin turns them on before the bubble opens; they go off once it has closed. How long a bubble stays
-  // up is worked out by a hidden overlay.html#shadow (same settings, fonts and wrapping as the real one).
-  function obsCall(requestType, requestData = {}) {
-    return new Promise(resolve => {
-      if (!obsReady()) return resolve({ ok: false, err: 'Not connected to OBS', data: {} });
-      const requestId = 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-      obsReqs.set(requestId, (st, data) => resolve({ ok: !!st.result, err: st.comment || `OBS error ${st.code || ''}`.trim(), data: data || {} }));
-      obsWs.send(JSON.stringify({ op: 6, d: { requestType, requestId, requestData } }));
-      setTimeout(() => { if (obsReqs.has(requestId)) { obsReqs.delete(requestId); resolve({ ok: false, err: 'OBS did not reply', data: {} }); } }, 3000);
-    });
-  }
-  let fx = [];
-  try { fx = JSON.parse(localStorage.getItem('fx') || '[]').filter(r => r && (r.kind === 'filter' || r.kind === 'source')).map(r => ({ kind: r.kind, a: String(r.a || ''), b: String(r.b || '') })); } catch {}
-  const fxUi = new WeakMap();
-  const fxSave = () => localStorage.setItem('fx', JSON.stringify(fx.map(({ kind, a, b }) => ({ kind, a, b }))));
-  const fxUsable = () => fx.filter(r => r.a.trim() && r.b.trim());
-  const fxItemIds = new Map(); // "scene\0source" -> sceneItemId
-  async function fxSet(r, on) {
-    const a = r.a.trim(), b = r.b.trim();
-    if (r.kind === 'filter') return obsCall('SetSourceFilterEnabled', { sourceName: a, filterName: b, filterEnabled: on });
-    const key = a + '\0' + b;
-    for (let attempt = 0; ; attempt++) {
-      if (!fxItemIds.has(key)) {
-        const g = await obsCall('GetSceneItemId', { sceneName: a, sourceName: b });
-        if (!g.ok) return g;
-        fxItemIds.set(key, g.data.sceneItemId);
-      }
-      const s = await obsCall('SetSceneItemEnabled', { sceneName: a, sceneItemId: fxItemIds.get(key), sceneItemEnabled: on });
-      if (s.ok || attempt) return s;
-      fxItemIds.delete(key); // the item was removed and re-added in OBS: look it up again
-    }
-  }
-  let fxOn = false;
-  async function fxApply(on, rows = fxUsable()) {
-    if (!rows.length || !obsReady()) return;
-    fxOn = on;
-    const res = await Promise.all(rows.map(r => fxSet(r, on)));
-    const bad = res.map((x, i) => x.ok ? null : `${rows[i].a} › ${rows[i].b}: ${x.err}`).filter(Boolean);
-    if (bad.length) $('fxInfo').textContent = "Couldn't switch " + bad.join('; ');
-  }
-
-  // the bubble's timeline, as the dock understands it
-  let bub = null, fxOffTimer = null, fxQueue = Promise.resolve();
-  const FX_MARGIN = 700; // a little extra so the effect never drops before the bubble is gone
-  function fxScheduleOff() {
-    clearTimeout(fxOffTimer);
-    if (!bub || bub.end === Infinity) return;
-    fxOffTimer = setTimeout(() => {
-      if (!bub || Date.now() < bub.end + FX_MARGIN) return fxScheduleOff();
-      bub = null; fxApply(false);
-    }, Math.max(0, bub.end + FX_MARGIN - Date.now()));
-  }
-  function fxTrackShow(t, now) {
-    let start = now;
-    if (bub && now < bub.end) { // something is already up - mirror what the overlay does with a new pin
-      if (now < bub.typeStart) start = bub.typeEnd + 600 + bub.closeMs; // still opening: it types the old one out first
-      else if (now < bub.end - bub.closeMs) start = now + bub.closeMs;   // typing or holding: it closes right away
-      else start = bub.end;                                              // already closing
-    }
-    const typeStart = start + t.loadMs + t.openMs, typeEnd = typeStart + t.typeMs;
-    bub = { typeStart, typeEnd, closeMs: t.closeMs, queued: start > now, end: t.holdMs < 0 ? Infinity : typeEnd + t.holdMs + t.closeMs + t.typeMs * 0.03 };
-    fxScheduleOff();
-    autoPump();
-  }
-  function fxTrackHide(now) {
-    if (!bub) { if (fxOn) fxApply(false); return; }
-    if (now >= bub.typeStart || bub.queued) bub.end = Math.min(bub.end, now + bub.closeMs); // (Hide while it's still opening does nothing in the overlay)
-    fxScheduleOff();
-    autoPump();
-  }
-  function fxFailed() { if (!bub || Date.now() >= bub.end) { bub = null; fxApply(false); } else fxScheduleOff(); }
-
-  // ask the hidden overlay copy how long this message will stay up
-  const fxWaits = new Map();
-  let fxShadow = null, fxShadowReady = null;
-  function bubbleTiming(cmd) {
-    if (!fxShadow) {
-      fxShadow = document.createElement('iframe');
-      fxShadow.id = 'fxShadow'; fxShadow.title = 'timing'; fxShadow.setAttribute('aria-hidden', 'true'); fxShadow.tabIndex = -1;
-      fxShadowReady = new Promise(r => fxShadow.addEventListener('load', r, { once: true }));
-      fxShadow.src = 'overlay.html#shadow';
-      document.body.appendChild(fxShadow);
-    }
-    const id = Math.random().toString(36).slice(2);
-    const guess = () => { // no answer: a generous estimate from the dock's own style
-      const cps = Number(style.cps) || 30, hold = Number(style.hold);
-      return { loadMs: 500, openMs: 420, typeMs: (cmd.msg?.text || '').length * 1500 / cps + 3000, holdMs: hold > 0 ? hold * 1000 : (hold === 0 ? -1 : 5000), closeMs: 360 };
-    };
-    return new Promise(resolve => {
-      const timer = setTimeout(() => { fxWaits.delete(id); resolve(guess()); }, 6000);
-      fxWaits.set(id, t => { clearTimeout(timer); resolve(t); });
-      fxShadowReady.then(() => fxShadow.contentWindow?.postMessage({ type: 'timing', id, settings: cmd.settings, msg: cmd.msg }, '*'));
-    });
-  }
-  window.addEventListener('message', e => {
-    const d = e.data || {};
-    if (d.type === 'timing' && fxWaits.has(d.id)) { fxWaits.get(d.id)(d); fxWaits.delete(d.id); }
-  });
-
-  // ---- Setup list ----
-  async function fxFillLists() {
-    if (!obsReady()) return;
-    const [sc, gr, inp] = await Promise.all([obsCall('GetSceneList'), obsCall('GetGroupList'), obsCall('GetInputList')]);
-    const scenes = (sc.data.scenes || []).map(s => s.sceneName).reverse(), groups = gr.data.groups || [], inputs = (inp.data.inputs || []).map(i => i.inputName);
-    const fill = (dl, names) => { dl.innerHTML = ''; [...new Set(names)].sort((x, y) => x.localeCompare(y)).forEach(n => { const o = document.createElement('option'); o.value = n; dl.append(o); }); };
-    fill($('dlScenes'), [...scenes, ...groups]);
-    fill($('dlSources'), [...inputs, ...scenes, ...groups]);
-  }
-  async function fxFillRow(r) {
-    const ui = fxUi.get(r); if (!ui || !obsReady() || !r.a.trim()) return;
-    let names = [];
-    if (r.kind === 'filter') names = ((await obsCall('GetSourceFilterList', { sourceName: r.a.trim() })).data.filters || []).map(f => f.filterName);
-    else {
-      let res = await obsCall('GetSceneItemList', { sceneName: r.a.trim() });
-      if (!res.ok) res = await obsCall('GetGroupSceneItemList', { sceneName: r.a.trim() });
-      names = (res.data.sceneItems || []).map(i => i.sourceName);
-    }
-    ui.dl.innerHTML = ''; names.forEach(n => { const o = document.createElement('option'); o.value = n; ui.dl.append(o); });
-  }
-  function fxRender() {
-    const box = $('fxList'); box.innerHTML = '';
-    fx.forEach((r, i) => {
-      const row = document.createElement('div'); row.className = 'fxRow';
-      const kind = document.createElement('span'); kind.className = 'fxKind'; kind.textContent = r.kind === 'filter' ? 'Filter' : 'Source';
-      const dl = document.createElement('datalist'); dl.id = 'dlFx' + i;
-      const mk = (val, ph, list) => { const el = document.createElement('input'); el.value = val; el.placeholder = ph; el.setAttribute('list', list); el.autocomplete = 'off'; el.spellcheck = false; return el; };
-      const a = r.kind === 'filter' ? mk(r.a, 'Source, e.g. Chat highlighter', 'dlSources') : mk(r.a, 'Scene, e.g. Primary overlay', 'dlScenes');
-      const b = r.kind === 'filter' ? mk(r.b, 'Filter, e.g. NTSC', dl.id) : mk(r.b, 'Source, e.g. Chat highlighter', dl.id);
-      const ok = document.createElement('span'); ok.className = 'fxOk';
-      const del = document.createElement('button'); del.type = 'button'; del.textContent = '✕'; del.title = 'Remove';
-      const edited = () => { ok.textContent = ''; fxItemIds.clear(); fxSave(); };
-      a.oninput = () => { r.a = a.value; edited(); };
-      a.onchange = () => fxFillRow(r);
-      b.oninput = () => { r.b = b.value; edited(); };
-      del.onclick = () => { if (fxOn && r.a.trim() && r.b.trim()) fxSet(r, false); fx.splice(i, 1); fxSave(); fxRender(); };
-      row.append(kind, a, b, ok, del, dl);
-      box.append(row);
-      fxUi.set(r, { ok, dl });
-      fxFillRow(r);
-    });
-    $('fxInfo').textContent = fx.length ? '' : 'Nothing added yet.';
-  }
-  function fxOnConnect() {
-    fxFillLists(); fx.forEach(fxFillRow);
-    autoPump();
-    if (!bub && fxUsable().length) fxApply(false); // start in the "nothing on screen" state
-  }
-  if (!TABLET) {
-    fxRender();
-    $('fxAddFilter').onclick = () => { fx.push({ kind: 'filter', a: '', b: '' }); fxSave(); fxRender(); $('fxList').lastChild.querySelector('input').focus(); };
-    $('fxAddSource').onclick = () => { fx.push({ kind: 'source', a: '', b: '' }); fxSave(); fxRender(); $('fxList').lastChild.querySelector('input').focus(); };
-    $('fxCheck').onclick = async () => {
-      if (!obsReady()) return void ($('fxInfo').textContent = 'Connect to OBS first (step 1).');
-      fxFillLists(); fx.forEach(fxFillRow);
-      let bad = 0;
-      for (const r of fx) {
-        const { ok } = fxUi.get(r); const a = r.a.trim(), b = r.b.trim();
-        if (!a || !b) { ok.textContent = '…'; ok.title = 'Fill in both boxes'; ok.style.color = ''; bad++; continue; }
-        const res = r.kind === 'filter' ? await obsCall('GetSourceFilter', { sourceName: a, filterName: b }) : await obsCall('GetSceneItemId', { sceneName: a, sourceName: b });
-        ok.textContent = res.ok ? '✓' : '✗'; ok.title = res.ok ? 'Found in OBS' : res.err; ok.style.color = res.ok ? '#5fd38a' : '#ff7a8a';
-        if (!res.ok) bad++;
-      }
-      $('fxInfo').textContent = !fx.length ? 'Nothing added yet.'
-        : bad ? "Some weren't found in OBS - hover the ✗ to see why. Names must match exactly, capitals too."
-        : 'All found ✓ They switch on with the next pinned message.';
-    };
-  }
-
-  // Send a command to the overlay: straight to OBS from the dock, or through the dock from a tablet
+  // Send a command to the overlay through OBS
   async function publish(cmd) {
-    if (TABLET) return publishViaDock(cmd);
     if (!obsReady()) throw new Error('not-connected');
-    const useFx = fxUsable().length > 0, track = useFx || autoOn(); // auto-pin also needs to know when the bubble is free
-    const sentAt = Date.now();
-    let timingP = null;
-    if (track && cmd.type === 'show') {
-      timingP = bubbleTiming(cmd);
-      clearTimeout(fxOffTimer);
-      if (useFx) await fxApply(true); // switch things on first, so the bubble opens on a visible source
-    }
-    try { await publishToObs(cmd); }
-    catch (e) { if (track) fxQueue = fxQueue.then(fxFailed).catch(() => {}); throw e; }
-    if (timingP) fxQueue = fxQueue.then(() => timingP).then(t => fxTrackShow(t, sentAt)).catch(() => {});
-    else if (track && cmd.type === 'hide') fxQueue = fxQueue.then(() => fxTrackHide(Date.now())).catch(() => {});
-  }
-  async function publishToObs(cmd) {
     cmd.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const status = await new Promise(resolve => {
       const requestId = 'r' + cmd.id;
@@ -906,7 +395,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function addMessage(m) {
     $('empty')?.remove();
     const row = document.createElement('div');
-    row.className = m.lvl ? 'msg lvlrow' : 'msg';
+    row.className = 'msg';
     row.dataset.id = m.id; row.dataset.login = m.login;
     row._msg = m;
     const ph = document.createElement('div'); ph.className = 'ph';
@@ -917,20 +406,35 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       ph.replaceWith(img);
     });
     const body = document.createElement('div');
+    if (m.sourceRoom) { // shared chat: show the icon of the streamer whose chat this came from
+      if (m.foreign) row.classList.add('foreign');
+      row.style.setProperty('--chan', m.foreign ? chanColor(m.sourceRoom) : 'var(--accent)');
+      // the partner streamer's picture (hover for their name)
+      const chip = document.createElement('span'); chip.className = 'chan';
+      body.appendChild(chip);
+      channelInfo(m.sourceRoom).then(info => {
+        chip.title = 'From ' + info.name + "'s chat";
+        chip.setAttribute('aria-label', chip.title);
+        if (info.logo) {
+          const cimg = document.createElement('img'); cimg.alt = '';
+          cimg.onerror = () => { cimg.remove(); chip.textContent = (info.name || '?')[0].toUpperCase(); };
+          cimg.src = info.logo; chip.appendChild(cimg);
+        } else chip.textContent = (info.name || '?')[0].toUpperCase(); // no picture: their first letter
+      });
+      if (m.foreign) addChannelOption(m.sourceRoom);
+    }
+    for (const [cls, label, tip] of chatterBadges(m)) {
+      const b = document.createElement('span'); b.className = 'badge ' + cls; b.textContent = label; b.title = tip;
+      body.appendChild(b);
+      if (cls === 'first') row.classList.add('firstchat');
+      if (cls === 'raider' || cls === 'raidguest') row.classList.add('fromraid');
+    }
     const who = document.createElement('span'); who.className = 'who';
     who.textContent = m.name; who.style.color = m.color || '#9fa8ff';
     const time = document.createElement('span'); time.className = 'time';
     time.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    const txt = document.createElement('div'); txt.className = 'txt';
-    if (m.parts) m.parts.forEach(p => {
-      if (typeof p === 'string') return txt.append(p);
-      const im = document.createElement('img'); im.className = 'emote'; im.src = p.e; im.alt = p.n; im.title = p.n; im.draggable = false;
-      im.onerror = () => im.replaceWith(p.n);
-      txt.append(im);
-    });
-    else txt.textContent = m.text;
-    if (m.lvl) { const lv = document.createElement('div'); lv.className = 'lvl'; lv.textContent = m.lvl.kind === 'follow' ? '★ NEW FOLLOWER · joined the party!' : '⬆ LEVEL UP · ' + lvlWhat(m.lvl); body.append(who, time, lv, txt); }
-    else body.append(who, time, txt);
+    const txt = document.createElement('div'); txt.className = 'txt'; txt.textContent = m.text;
+    body.append(who, time, txt);
     row.appendChild(body);
     const tools = document.createElement('div'); tools.className = 'modbtns';
     const mkBtn = (label, title, kind, cls = '') => {
@@ -938,56 +442,94 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       b.onclick = e => { e.stopPropagation(); modAction(kind, m, row, b); };
       tools.appendChild(b);
     };
-    if (m.id) mkBtn('Delete', 'Delete this message', 'delete');
+    mkBtn('Delete', 'Delete this message', 'delete');
     mkBtn('Timeout', 'Time this chatter out', 'timeout');
     mkBtn('Ban', 'Ban this chatter (click twice)', 'ban', 'danger');
     row.appendChild(tools);
-    row.addEventListener('click', () => { if (row._suppressClick) { row._suppressClick = false; return; } highlight(row); });
-    addGestures(row, m);
+    row.addEventListener('click', () => highlight(row));
     applyFilter(row);
 
     const atTop = list.scrollTop < 40;
     list.prepend(row);
     if (!atTop) list.scrollTop += row.offsetHeight; // don't yank the list while you're reading
     while (list.children.length > MAX) list.lastChild.remove();
-    return row;
   }
 
-  async function highlight(row, extra = {}) {
+  // Who's who: first-time chatters (Twitch marks these exactly), the streamer who raided you (exact),
+  // and viewers who probably came with a raid (a guess: new to this session, talking within 10 min of the raid).
+  const seenChatters = new Set();
+  const raids = []; // { login, name, at }
+  const RAID_WINDOW = 10 * 60 * 1000;
+  function chatterBadges(m) {
+    const out = [];
+    const now = Date.now();
+    const recent = raids.filter(r => now - r.at < 30 * 60 * 1000);
+    const raider = recent.find(r => r.login === m.login);
+    if (m.firstMsg) out.push(['first', 'FIRST CHAT', 'First time chatting in your channel']);
+    if (raider) out.push(['raider', 'RAIDER', 'Raided you with their community']);
+    else if (!seenChatters.has(m.login) && !m.foreign) {
+      const r = raids.filter(x => now - x.at < RAID_WINDOW).pop();
+      if (r) out.push(['raidguest', 'RAID?', `New here since ${r.name}'s raid - probably came with it`]);
+    }
+    seenChatters.add(m.login);
+    return out;
+  }
+
+  // A raid shows up in the log as its own highlighted entry. Clicking it pins it like a message.
+  function addRaid(r) {
+    $('empty')?.remove();
+    const n = Number(r.viewers) || 0;
+    const viewers = n === 1 ? '1 viewer' : n.toLocaleString() + ' viewers';
+    raids.push({ login: (r.login || '').toLowerCase(), name: r.name, at: Date.now() });
+    const row = document.createElement('div');
+    row.className = 'msg raid';
+    row.dataset.login = r.login;
+    row._msg = { kind: 'raid', id: r.id, login: r.login, name: r.name, color: r.color, text: `is raiding with ${viewers}!` };
+    const ph = document.createElement('div'); ph.className = 'ph';
+    row.appendChild(ph);
+    avatarFor(r.login).then(url => {
+      if (!url) return;
+      const img = document.createElement('img'); img.src = url; img.alt = '';
+      ph.replaceWith(img);
+    });
+    const body = document.createElement('div');
+    const tag = document.createElement('span'); tag.className = 'raidTag'; tag.textContent = 'RAID';
+    const title = document.createElement('span'); title.className = 'raidTitle';
+    title.textContent = `${r.name} is raiding with ${viewers}!`;
+    const time = document.createElement('span'); time.className = 'time';
+    time.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const hint = document.createElement('div'); hint.className = 'pinHint'; hint.textContent = 'Click to pin a welcome bubble on stream';
+    body.append(tag, title, time, hint);
+    row.appendChild(body);
+    row.addEventListener('click', () => highlight(row));
+    applyFilter(row);
+    const atTop = list.scrollTop < 40;
+    list.prepend(row);
+    if (!atTop) list.scrollTop += row.offsetHeight;
+    while (list.children.length > MAX) list.lastChild.remove();
+  }
+
+  async function highlight(row) {
     const m = row._msg;
     const avatar = await avatarFor(m.login);
     try {
-      await publish({ type: 'show', settings: localStorage.getItem('style') ? style : undefined, msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), parts: m.parts || undefined, avatar, levelUp: !m.lvl ? undefined : m.lvl.kind === 'follow' ? { text: 'A new adventurer appears! ' + m.name + ' has joined the party!', pre: 'A new adventurer appears! ', who: m.name, mid: ' has ', what: 'joined the party!', kind: 'follow' }
-        : { text: m.name + ' has leveled up! ' + lvlWhat(m.lvl), who: m.name, what: lvlWhat(m.lvl), kind: m.lvl.kind }, ...extra } });
+      await publish({ type: 'show', settings: localStorage.getItem('style') ? style : undefined, msg: { name: m.name, login: m.login, color: m.color, text: m.text.slice(0, 500), avatar } });
       liveEl?.classList.remove('live');
       liveEl = row; row.classList.add('live');
     } catch (e) {
-      toast(pinError(e));
+      toast(e.message === 'not-connected'
+        ? 'Not connected to OBS yet - check ⚙ Setup.'
+        : "OBS couldn't pass it to the overlay (" + e.message + ').');
     }
 
 
   }
 
-  // sub / watch-streak notices: what the level-up bubble says after "<name> has leveled up! "
-  const lvlWhat = l => l.kind === 'sub' ? `${l.n} month${l.n === 1 ? '' : 's'} subbed!` : `${l.n} watch streak`;
-
-  function pinError(e) {
-    if (e.message === 'not-connected') return TABLET ? 'Not linked to the OBS dock yet - is OBS open? (⚙ Setup shows why)' : 'Not connected to OBS yet - check ⚙ Setup.';
-    if (e.message === 'dock-no-obs') return "The dock got it, but the dock isn't connected to OBS - check ⚙ Setup in the dock.";
-    return "Couldn't put it on stream (" + e.message + ').';
-  }
-  $('hide').onclick = () => { publish({ type: 'hide' }).catch(e => toast(pinError(e))); liveEl?.classList.remove('live'); liveEl = null; };
+  $('hide').onclick = () => { publish({ type: 'hide' }).catch(() => toast('Not connected to OBS yet - check ⚙ Setup.')); liveEl?.classList.remove('live'); liveEl = null; };
   const SAMPLE = 'Testing, testing! This bubble grows as each letter types out, just like a classic 16-bit RPG. Long messages split into pages, and the next page types out after a short pause. Neat, right?';
   $('test').onclick = $('sendTest').onclick = () => {
     const row = document.createElement('div');
-    const text = SAMPLE + ' Kappa';
-    row._msg = { name: 'Otacat', login: channel, color: '#9146ff', text, parts: emoteParts(text, `25:${Array.from(SAMPLE).length + 1}-${Array.from(SAMPLE).length + 5}`) };
-    highlight(row);
-  };
-  $('sendTestLvl').onclick = () => {
-    const row = document.createElement('div');
-    const text = 'Thanks for the streams! Kappa';
-    row._msg = { name: 'Otacat', login: channel, color: '#9146ff', text, lvl: { kind: 'sub', n: 12 }, parts: emoteParts(text, '25:24-28') };
+    row._msg = { name: 'Otacat', login: channel, color: '#9146ff', text: SAMPLE };
     highlight(row);
   };
 
@@ -1219,204 +761,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }).observe(document.querySelector('.status'), { subtree: true, attributes: true, childList: true, characterData: true });
 
 
-  // ---------- auto-pin: subs, watch streaks and follows pin themselves, one after another ----------
-  const AUTO_KEYS = ['sub', 'streak', 'follow'], AUTO_MAX = 10, AUTO_GAP = 800, AUTO_HOLD = 8;
-  const auto = { sub: true, streak: true, follow: true };
-  try { Object.assign(auto, JSON.parse(localStorage.getItem('autoPin') || '{}')); } catch {}
-  const autoOn = () => !TABLET && AUTO_KEYS.some(k => auto[k]);
-  const autoLine = [];
-  let autoTimer = null, autoSending = false, followNote = '';
-  function autoQueue(row, force = false) { // only the dock auto-pins (the tablet reads the same chat)
-    const k = row && row._msg && row._msg.lvl && row._msg.lvl.kind;
-    if (TABLET || !k || !(force || auto[k])) return;
-    if (autoLine.length >= AUTO_MAX) return; // a flood (follow bots): the rest stay in the list to pin by hand
-    autoLine.push(row); autoPump();
-  }
-  function autoPump() { // play the next one once the bubble is free (the dock predicts when, see fxTrackShow)
-    clearTimeout(autoTimer);
-    if (autoSending || !autoLine.length) return;
-    if (!obsReady()) { autoTimer = setTimeout(autoPump, 3000); return; }
-    const free = bub ? bub.end + AUTO_GAP : 0; // a message set to stay until Hide: they wait for Hide
-    if (Date.now() < free) { if (free !== Infinity) autoTimer = setTimeout(autoPump, free - Date.now()); return; }
-    const row = autoLine.shift();
-    autoSending = true;
-    highlight(row, { autoHold: AUTO_HOLD }).then(() => fxQueue).catch(() => {}).finally(() => { autoSending = false; autoPump(); });
-  }
-  function renderAutoInfo() {
-    if (TABLET) return;
-    const n = AUTO_KEYS.filter(k => auto[k]).length;
-    $('autoInfo').textContent = !n ? 'Auto-pin is off.' : (auto.follow ? followNote : '') || 'On.';
-  }
-
-  // follows: from Streamer.bot (its WebSocket Server) or straight from Twitch EventSub (needs the login)
-  let followSrc = localStorage.getItem('followSrc') === 'twitch' ? 'twitch' : 'sb';
-  const sbCfg = { port: 8080, pass: '' };
-  try { Object.assign(sbCfg, JSON.parse(localStorage.getItem('sbws') || '{}')); } catch {}
-  let sb = null, sbRetry = 2000, sbTimer = null, sbWant = false;
-  function sbSync() {
-    const want = !TABLET && auto.follow && followSrc === 'sb';
-    if (want === sbWant && (sb || !want)) return;
-    sbStop(); sbWant = want;
-    if (want) sbStart();
-  }
-  function sbStop() { clearTimeout(sbTimer); const s = sb; sb = null; if (s) try { s.close(); } catch {} }
-  function sbStart() {
-    let sock;
-    try { sock = sb = new WebSocket(`ws://127.0.0.1:${sbCfg.port}/`); }
-    catch { return esStatus("Follows: couldn't start a connection to Streamer.bot - check the port."); }
-    esStatus('Follows: connecting to Streamer.bot…');
-    let subscribed = false;
-    const subscribe = () => sock.send(JSON.stringify({ request: 'Subscribe', id: 'otacat-sub', events: { Twitch: ['Follow'] } }));
-    sock.onmessage = async ev => {
-      if (sb !== sock) return;
-      let m; try { m = JSON.parse(ev.data); } catch { return; }
-      if (m.request === 'Hello') {
-        const a = m.authentication;
-        if (a && a.salt && a.challenge) {
-          if (!sbCfg.pass) { esStatus('Follows: Streamer.bot wants a password - type it in the box above and click Connect.'); }
-          else {
-            const secret = await sha256b64(sbCfg.pass + a.salt);
-            sock.send(JSON.stringify({ request: 'Authenticate', id: 'otacat-auth', authentication: await sha256b64(secret + a.challenge) }));
-            return;
-          }
-        }
-        return subscribe();
-      }
-      if (m.id === 'otacat-auth') {
-        if (m.status === 'ok') return subscribe();
-        sbStop(); sbWant = false;
-        return esStatus("Follows: Streamer.bot didn't accept that password - check it and click Connect.");
-      }
-      if (m.id === 'otacat-sub') {
-        if (m.status === 'ok') { subscribed = true; sbRetry = 2000; return esStatus('Follows: listening via Streamer.bot ✓'); }
-        return esStatus('Follows: Streamer.bot refused the subscription (' + (m.error || m.status || 'error') + ').');
-      }
-      if (m.event && m.event.source === 'Twitch' && m.event.type === 'Follow') {
-        const u = sbFollower(m.data || {});
-        if (u) onFollow({ user_id: u.id, user_login: u.login, user_name: u.name }, !!(m.data && m.data.isTest));
-      }
-    };
-    sock.onclose = () => {
-      if (sb !== sock) return; // stopped or replaced on purpose
-      sb = null;
-      esStatus(subscribed ? 'Follows: lost Streamer.bot - reconnecting…'
-        : `Follows: can't reach Streamer.bot on port ${sbCfg.port} - is it open, with its WebSocket Server started? Retrying…`);
-      sbTimer = setTimeout(() => { if (sbWant && !sb) sbStart(); }, sbRetry);
-      sbRetry = Math.min(sbRetry * 2, 30000);
-    };
-  }
-  // Streamer.bot's follow event: the docs don't pin down which field is the follower, so try the likely
-  // ones (newer versions: user objects; older: flat user_name / userName fields) and skip our own channel.
-  function sbFollower(d) {
-    const bc = String((d.broadcaster && (d.broadcaster.login || d.broadcaster.name)) || channel).toLowerCase();
-    const bid = d.broadcaster && d.broadcaster.id ? String(d.broadcaster.id) : (mod.broadcasterId || '');
-    const flat = { id: d.user_id ?? d.userId, login: d.user_login ?? d.userLogin ?? d.userName ?? d.user_name, name: d.user_name ?? d.displayName ?? d.display_name ?? d.userName };
-    const cands = [typeof d.user === 'string' ? { login: d.user, name: d.user } : d.user, d.follower, d.targetUser, d.target, flat];
-    for (const c of cands) {
-      if (!c || typeof c !== 'object') continue;
-      const id = c.id != null ? String(c.id) : '', login = String(c.login || c.userLogin || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
-      const name = String(c.name || c.displayName || c.display_name || c.login || '').slice(0, 40);
-      if (!login && !name) continue;
-      if ((bid && id && id === bid) || (login && login === bc)) continue; // that's us, not the follower
-      return { id: id || login || name.toLowerCase(), login: login || name.toLowerCase().replace(/[^a-z0-9_]/g, ''), name: name || login };
-    }
-    return null;
-  }
-
-  // follows straight from Twitch EventSub over a WebSocket (needs the login + the "read followers" permission)
-  const ES_URL = 'wss://eventsub.wss.twitch.tv/ws';
-  let es = null, esKey = '', esRetry = 2000, esTimer = null, esDog = null;
-  const followSeen = new Set();
-  const esStatus = t => { followNote = t; renderAutoInfo(); };
-  function esSync() {
-    if (!TABLET) sbSync();
-    const want = !TABLET && auto.follow && followSrc === 'twitch' && !!(mod.token && mod.me && mod.broadcasterId);
-    const key = want ? mod.me.id + ':' + mod.broadcasterId : '';
-    if (key === esKey && (es || !want)) return;
-    esStop(); esKey = key;
-    if (!want) return followSrc === 'sb' ? undefined : esStatus(TABLET || !auto.follow ? '' : !(mod.me && mod.token) ? 'Follows: log in with Twitch in step 4 to hear them.' : `Follows: can't find #${channel}.`);
-    esStart(ES_URL);
-  }
-  function esStop() { clearTimeout(esTimer); clearTimeout(esDog); const s = es; es = null; if (s) try { s.close(); } catch {} }
-  function esStart(url, reconnect = false) {
-    const key = esKey, old = es, sock = new WebSocket(url);
-    es = sock;
-    if (!reconnect) esStatus('Follows: connecting to Twitch…');
-    let dogMs = 30000;
-    const feed = () => { clearTimeout(esDog); esDog = setTimeout(() => { if (es === sock) try { sock.close(); } catch {} }, dogMs); }; // silence = dead link
-    feed();
-    sock.onmessage = async ev => {
-      if (es !== sock) return;
-      let m; try { m = JSON.parse(ev.data); } catch { return; }
-      const type = m.metadata && m.metadata.message_type;
-      if (type === 'session_welcome') {
-        esRetry = 2000;
-        dogMs = ((m.payload.session.keepalive_timeout_seconds || 10) + 10) * 1000;
-        if (old && old !== sock) try { old.close(); } catch {}
-        if (reconnect) { feed(); return esStatus('Follows: listening ✓'); } // moved by Twitch: the subscription comes along
-        try {
-          await helix('eventsub/subscriptions', { method: 'POST', body: JSON.stringify({ type: 'channel.follow', version: '2',
-            condition: { broadcaster_user_id: mod.broadcasterId, moderator_user_id: mod.me.id },
-            transport: { method: 'websocket', session_id: m.payload.session.id } }) });
-          if (es === sock) esStatus('Follows: listening ✓');
-        } catch (e) {
-          if (es !== sock) return;
-          esStop(); esKey = '';
-          esStatus(`Follows: Twitch said no (${e.message}). Log out and log in again in step 4 - it needs the new "read followers" permission - as #${channel}'s owner or a mod.`);
-          return;
-        }
-      } else if (type === 'session_reconnect') return esStart(m.payload.session.reconnect_url, true);
-      else if (type === 'notification' && m.metadata.subscription_type === 'channel.follow') onFollow(m.payload.event);
-      else if (type === 'revocation') { esStop(); esKey = ''; return esStatus('Follows: Twitch stopped sending them. Log in again in step 4.'); }
-      feed();
-    };
-    sock.onclose = () => {
-      if (es !== sock) return; // replaced or stopped on purpose
-      es = null; clearTimeout(esDog);
-      esStatus('Follows: lost touch with Twitch - reconnecting…');
-      esTimer = setTimeout(() => { if (esKey === key && !es) esStart(ES_URL); }, esRetry);
-      esRetry = Math.min(esRetry * 2, 60000);
-    };
-  }
-  function onFollow(ev, isTest = false) {
-    if (!ev || !ev.user_id || (!isTest && followSeen.has(ev.user_id))) return; // unfollow + follow again: only once
-    followSeen.add(ev.user_id);
-    autoQueue(addMessage({ id: '', userId: ev.user_id, login: ev.user_login || '', name: ev.user_name || ev.user_login || 'Someone', color: '', text: '', parts: null, lvl: { kind: 'follow' } }));
-  }
-  if (!TABLET) {
-    const boxes = { sub: 'autoSub', streak: 'autoStreak', follow: 'autoFollow' };
-    for (const k of AUTO_KEYS) {
-      $(boxes[k]).checked = !!auto[k];
-      $(boxes[k]).onchange = () => {
-        auto[k] = $(boxes[k]).checked; localStorage.setItem('autoPin', JSON.stringify(auto));
-        if (!auto[k]) for (let i = autoLine.length - 1; i >= 0; i--) if (autoLine[i]._msg.lvl.kind === k) autoLine.splice(i, 1);
-        if (k === 'follow') esSync();
-        renderAutoInfo();
-      };
-    }
-    const showSrc = () => { $('followSrc').value = followSrc; $('sbBox').style.display = followSrc === 'sb' ? '' : 'none'; };
-    $('sbPort').value = String(sbCfg.port); $('sbPass').value = sbCfg.pass;
-    $('followSrc').onchange = () => { followSrc = $('followSrc').value === 'twitch' ? 'twitch' : 'sb'; localStorage.setItem('followSrc', followSrc); showSrc(); esSync(); };
-    $('sbSave').onclick = () => {
-      const port = parseInt($('sbPort').value, 10);
-      sbCfg.port = port > 0 && port < 65536 ? port : 8080; sbCfg.pass = $('sbPass').value;
-      $('sbPort').value = String(sbCfg.port);
-      localStorage.setItem('sbws', JSON.stringify(sbCfg));
-      sbRetry = 2000; sbStop(); sbWant = false; esSync();
-    };
-    showSrc();
-    $('autoTest').onclick = () => {
-      const fake = m => { const row = document.createElement('div'); row._msg = { login: channel, color: '#9146ff', parts: null, ...m }; return row; };
-      autoQueue(fake({ name: 'TestSub', text: 'Happy to be here!', lvl: { kind: 'sub', n: 3 } }), true);
-      autoQueue(fake({ name: 'TestStreaker', text: '', lvl: { kind: 'streak', n: 5 } }), true);
-      autoQueue(fake({ name: 'TestFollower', text: '', lvl: { kind: 'follow' } }), true);
-      if (!obsReady()) toast('Queued - they play once the dock is connected to OBS.');
-    };
-    renderAutoInfo();
-  }
-
   // ---------- Twitch login & moderation ----------
-  const SCOPES = 'moderator:manage:chat_messages moderator:manage:banned_users user:write:chat moderator:read:followers';
+  const SCOPES = 'moderator:manage:chat_messages moderator:manage:banned_users user:write:chat';
   const mod = {
     token: localStorage.getItem('twitchToken') || '',
     refresh: localStorage.getItem('twitchRefresh') || '',
@@ -1454,7 +800,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       : 'Not logged in.';
     $('loginBtn').style.display = inn ? 'none' : '';
     $('logoutBtn').style.display = inn ? '' : 'none';
-    esSync();
   }
   async function loadBroadcaster() {
     mod.broadcasterId = null;
@@ -1545,85 +890,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     renderAcct();
   }
 
-  // ---------- touch gestures on a chat message ----------
-  // tap = pin (the normal click), swipe left = delete, swipe right = timeout, hold = ask to ban.
-  // Only for fingers: mouse and pen keep the click + hover buttons.
-  const SWIPE_MIN = 12, HOLD_MS = 550;
-  const swipeNeeded = row => Math.min(140, Math.max(80, row.offsetWidth * 0.28));
-  function closeBanAsk(row) { row.classList.remove('banask'); clearTimeout(row._banT); }
-  function addGestures(row, m) {
-    const tag = document.createElement('div'); tag.className = 'swipeTag';
-    const ask = document.createElement('div'); ask.className = 'banAsk';
-    const banBtn = document.createElement('button'); banBtn.type = 'button'; banBtn.className = 'ban'; banBtn.textContent = '⛔ Ban ' + m.name;
-    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'Cancel';
-    ask.append(cancel, banBtn);
-    row.append(tag, ask);
-    ask.addEventListener('click', e => e.stopPropagation()); // taps on the ban bar never pin
-    cancel.onclick = () => closeBanAsk(row);
-    banBtn.onclick = () => { closeBanAsk(row); modAction('ban', m, row, banBtn, true); };
-    row.addEventListener('contextmenu', e => { if (row._touch) e.preventDefault(); }); // no long-press menu
-
-    let g = null;
-    const reset = (animate = true) => {
-      row.classList.remove('swiping', 'swipe-del', 'swipe-to', 'swipe-ready', 'holding');
-      if (animate) { row.classList.add('settle'); setTimeout(() => row.classList.remove('settle'), 200); }
-      row.style.transform = '';
-    };
-    row.addEventListener('pointerdown', e => {
-      if (e.pointerType !== 'touch' || row.classList.contains('banask')) return;
-      row._touch = true;
-      g = { id: e.pointerId, x: e.clientX, y: e.clientY, mode: 'tap', dx: 0 };
-      row.classList.add('holding');
-      g.hold = setTimeout(() => { // held still long enough: offer the ban
-        if (!g || g.mode !== 'tap') return;
-        g.mode = 'held'; row._suppressClick = true; reset(false);
-        if (navigator.vibrate) try { navigator.vibrate(30); } catch {}
-        document.querySelectorAll('.msg.banask').forEach(r => r !== row && closeBanAsk(r));
-        row.classList.add('banask');
-        row._banT = setTimeout(() => closeBanAsk(row), 6000); // changed your mind: it goes away by itself
-      }, HOLD_MS);
-    });
-    row.addEventListener('pointermove', e => {
-      if (!g || e.pointerId !== g.id || g.mode === 'held' || g.mode === 'scroll') return;
-      const dx = e.clientX - g.x, dy = e.clientY - g.y;
-      if (g.mode === 'tap') {
-        if (Math.abs(dx) < SWIPE_MIN && Math.abs(dy) < SWIPE_MIN) return;
-        clearTimeout(g.hold); row.classList.remove('holding');
-        if (Math.abs(dy) > Math.abs(dx)) { g.mode = 'scroll'; return; } // scrolling the list, not swiping
-        g.mode = 'swipe'; row.classList.add('swiping');
-        try { row.setPointerCapture(g.id); } catch {}
-      }
-      g.dx = dx;
-      row.style.transform = `translateX(${dx}px)`;
-      row.classList.toggle('swipe-del', dx < 0); row.classList.toggle('swipe-to', dx > 0);
-      tag.textContent = dx < 0 ? '🗑 Delete' : '⏱ Timeout ' + fmtDur(mod.timeout);
-      const w = Math.abs(dx) - 4; // fill the uncovered gap beside the moved row
-      tag.style.width = Math.max(0, w) + 'px';
-      tag.style.left = dx > 0 ? -(w + 4) + 'px' : ''; tag.style.right = dx < 0 ? -(w + 4) + 'px' : '';
-      row.classList.toggle('swipe-ready', Math.abs(dx) >= swipeNeeded(row));
-    });
-    const end = e => {
-      if (!g || e.pointerId !== g.id) return;
-      clearTimeout(g.hold);
-      const st = g; g = null;
-      if (st.mode === 'swipe') {
-        row._suppressClick = true;
-        const go = Math.abs(st.dx) >= swipeNeeded(row);
-        reset();
-        if (go) modAction(st.dx < 0 ? 'delete' : 'timeout', m, row, null);
-        setTimeout(() => { row._suppressClick = false; }, 400);
-      } else if (st.mode !== 'held') {
-        reset(false);
-        if (st.mode === 'scroll') { row._suppressClick = true; setTimeout(() => { row._suppressClick = false; }, 400); } // scrolling the list never pins
-      }
-    };
-    row.addEventListener('pointerup', end);
-    row.addEventListener('pointercancel', e => { if (g && e.pointerId === g.id) { clearTimeout(g.hold); g = null; reset(); } });
-  }
-
-  async function modAction(kind, m, row, btn, confirmed = false) {
+  async function modAction(kind, m, row, btn) {
     if (!mod.me || !mod.broadcasterId) return toast('Log in to moderate (⚙ Setup).');
-    if (kind === 'ban' && !confirmed && btn.dataset.armed !== '1') { // two clicks to ban
+    if (kind === 'ban' && btn.dataset.armed !== '1') { // two clicks to ban
       btn.dataset.armed = '1'; btn.textContent = 'Sure?';
       setTimeout(() => { btn.dataset.armed = ''; btn.textContent = 'Ban'; }, 3000);
       return;
@@ -1631,7 +900,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const q = `broadcaster_id=${mod.broadcasterId}&moderator_id=${mod.me.id}`;
     try {
       if (kind === 'delete') {
-        if (!m.id) return toast('Nothing to delete - that one isn\'t a chat message.');
         await helix(`moderation/chat?${q}&message_id=${encodeURIComponent(m.id)}`, { method: 'DELETE' });
         row.remove(); toast('Message deleted');
       } else {
@@ -1671,73 +939,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function applyFilter(row) {
     const q = $('filter').value.trim().toLowerCase();
     const m = row._msg;
-    row.style.display = !q || m.text.toLowerCase().includes(q) || m.name.toLowerCase().includes(q) ? '' : 'none';
+    const c = $('chatFilter').value;
+    const chatOk = c === 'all' || (c === 'mine' ? !m.foreign : (m.foreign && m.sourceRoom === c));
+    row.style.display = chatOk && (!q || m.text.toLowerCase().includes(q) || m.name.toLowerCase().includes(q)) ? '' : 'none';
   }
   $('filter').addEventListener('input', () => [...list.querySelectorAll('.msg')].forEach(applyFilter));
-
-  // ---------- emotes: Twitch (marked in each chat message) + BetterTTV, FrankerFaceZ and 7TV ----------
-  let emoteMap = new Map(), emoteRoom = null;
-  let emoteGlobal = { ffz: [], bttv: [], stv: [] }, emoteChan = { ffz: [], bttv: [], stv: [] };
-  const getJson = url => fetch(url).then(r => r.ok ? r.json() : null).catch(() => null);
-  const ratioOf = (w, h) => w > 0 && h > 0 ? Math.round(w / h * 100) / 100 : 0; // width ÷ height when the service tells us (0 = unknown)
-  const bttvList = arr => (arr || []).filter(e => e && e.id && e.code).map(e => [e.code, `https://cdn.betterttv.net/emote/${e.id}/2x`, ratioOf(e.width, e.height)]);
-  const ffzList = sets => Object.values(sets || {}).flatMap(st => (st && st.emoticons) || []).filter(e => e && e.name && e.urls).map(e => [e.name, (e.animated && (e.animated['2'] || e.animated['1'])) || e.urls['2'] || e.urls['1'], ratioOf(e.width, e.height)]); // animated version if it has one
-  const stvList = set => ((set && set.emotes) || []).filter(e => e && e.name && e.data && e.data.host && e.data.host.url).map(e => { const f = (e.data.host.files || [])[0] || {}; return [e.name, 'https:' + e.data.host.url + '/2x.webp', ratioOf(f.width, f.height)]; });
-  function rebuildEmotes() { // later lists win: channel beats global, 7TV beats BTTV beats FFZ
-    const m = new Map();
-    for (const src of [emoteGlobal.ffz, emoteGlobal.bttv, emoteGlobal.stv, emoteChan.ffz, emoteChan.bttv, emoteChan.stv])
-      for (const [name, url, r] of src) if (/^https:\/\//.test(url || '')) m.set(name, { url, r });
-    emoteMap = m;
-  }
-  async function loadGlobalEmotes() {
-    const [b, f, t] = await Promise.all([getJson('https://api.betterttv.net/3/cached/emotes/global'),
-      getJson('https://api.frankerfacez.com/v1/set/global'), getJson('https://7tv.io/v3/emote-sets/global')]);
-    emoteGlobal = { bttv: bttvList(b), ffz: f ? ffzList((f.default_sets || []).map(id => f.sets && f.sets[id])) : [], stv: stvList(t) };
-    rebuildEmotes();
-  }
-  async function loadChannelEmotes(roomId) {
-    if (!roomId || roomId === emoteRoom) return;
-    emoteRoom = roomId;
-    const [b, f, t] = await Promise.all([getJson(`https://api.betterttv.net/3/cached/users/twitch/${roomId}`),
-      getJson(`https://api.frankerfacez.com/v1/room/id/${roomId}`), getJson(`https://7tv.io/v3/users/twitch/${roomId}`)]);
-    if (emoteRoom !== roomId) return; // switched channel meanwhile
-    emoteChan = { bttv: b ? bttvList([...(b.channelEmotes || []), ...(b.sharedEmotes || [])]) : [], ffz: f ? ffzList(f.sets) : [], stv: stvList(t && t.emote_set) };
-    rebuildEmotes();
-  }
-  loadGlobalEmotes();
-  // Split a message into text and emotes: ['hi ', {e: url, n: 'Kappa'}, ...] (null if it has none)
-  function emoteParts(text, twitchTag) {
-    const chars = Array.from(text), ranges = [];
-    for (const grp of (twitchTag || '').split('/')) { // "25:0-4,12-16/1902:6-10" (positions count characters)
-      const [id, pos] = grp.split(':');
-      if (!/^[\w-]+$/.test(id || '') || !pos) continue;
-      for (const r of pos.split(',')) {
-        const [a, b] = r.split('-').map(Number);
-        if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b >= a && b < chars.length && !/\s/.test(chars.slice(a, b + 1).join(''))) // only whole words, in case positions are off
-          ranges.push([a, b, `https://static-cdn.jtvnw.net/emoticons/v2/${id}/default/dark/2.0`]);
-      }
-    }
-    ranges.sort((x, y) => x[0] - y[0]);
-    const parts = [];
-    const addText = str => { // BTTV / FFZ / 7TV emotes are whole words
-      for (const tok of str.split(/( +)/)) {
-        if (!tok) continue;
-        const em = tok.trim() && emoteMap.get(tok);
-        if (em) parts.push(em.r ? { e: em.url, n: tok, r: em.r } : { e: em.url, n: tok });
-        else if (typeof parts[parts.length - 1] === 'string') parts[parts.length - 1] += tok;
-        else parts.push(tok);
-      }
-    };
-    let i = 0;
-    for (const [a, b, url] of ranges) {
-      if (a < i) continue;
-      addText(chars.slice(i, a).join(''));
-      parts.push({ e: url, n: chars.slice(a, b + 1).join('') });
-      i = b + 1;
-    }
-    addText(chars.slice(i).join(''));
-    return parts.some(p => typeof p !== 'string') ? parts : null;
-  }
+  $('chatFilter').addEventListener('change', () => [...list.querySelectorAll('.msg')].forEach(applyFilter));
 
   // ---------- Twitch chat (anonymous, read-only - no login needed) ----------
   const unescapeTag = v => v.replace(/\\(.)/g, (_, c) => ({ s: ' ', ':': ';', '\\': '\\', r: '\r', n: '\n' }[c] ?? c));
@@ -1772,27 +979,23 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     sock.onmessage = ev => ev.data.split('\r\n').filter(Boolean).forEach(line => {
       if (line.startsWith('PING')) return sock.send('PONG :tmi.twitch.tv');
       const p = parse(line);
-      if (p.command === 'ROOMSTATE') loadChannelEmotes(p.tags['room-id']);
       if (p.command === 'JOIN') { retry = 1000; $('chatDot').classList.add('on'); $('chatStatus').textContent = `Reading #${channel}`; }
       else if (p.command === 'PRIVMSG') {
         let text = p.trailing;
         const action = text.match(/^\x01ACTION (.*)\x01$/);
         if (action) text = action[1];
         const login = p.prefix.split('!')[0];
-        loadChannelEmotes(p.tags['room-id']);
-        const parts = emoteParts(text, p.tags.emotes);
-        addMessage({ id: p.tags.id, userId: p.tags['user-id'], login, name: p.tags['display-name'] || login, color: p.tags.color, text, parts });
+        diagLog(p);
+        if (p.tags['room-id']) myRoomId = p.tags['room-id'];
+        if (p.tags['source-room-id']) noteSharedRoom(p.tags['source-room-id']);
+        const src = p.tags['source-room-id'];
+        addMessage({ id: p.tags.id, userId: p.tags['user-id'], login, name: p.tags['display-name'] || login, color: p.tags.color, text,
+          sourceRoom: src || '', foreign: !!src && src !== p.tags['room-id'], firstMsg: p.tags['first-msg'] === '1' });
       }
-      else if (p.command === 'USERNOTICE') { // subs / resubs and watch streaks become "level up" lines
-        const t = p.tags, kind = t['msg-id'];
-        let lvl = null;
-        if (kind === 'sub' || kind === 'resub') lvl = { kind: 'sub', n: Math.max(1, parseInt(t['msg-param-cumulative-months'], 10) || 1) };
-        else if (kind === 'viewermilestone' && t['msg-param-category'] === 'watch-streak') { const n = parseInt(t['msg-param-value'], 10); if (n > 0) lvl = { kind: 'streak', n }; }
-        if (lvl) {
-          const login = t.login || '', text = p.trailing || '';
-          loadChannelEmotes(t['room-id']);
-          autoQueue(addMessage({ id: t.id, userId: t['user-id'], login, name: t['display-name'] || login, color: t.color, text, parts: text ? emoteParts(text, t.emotes) : null, lvl }));
-        }
+      else if (p.command === 'USERNOTICE' && p.tags['msg-id'] === 'raid') { // someone raided your channel
+        const login = p.tags['msg-param-login'] || p.tags.login || '';
+        addRaid({ id: p.tags.id, login, name: p.tags['msg-param-displayName'] || p.tags['display-name'] || login,
+          color: p.tags.color, viewers: p.tags['msg-param-viewerCount'] });
       }
       else if (p.command === 'CLEARMSG') { // a mod deleted a message
         list.querySelector(`.msg[data-id="${CSS.escape(p.tags['target-msg-id'] || '')}"]`)?.remove();
@@ -1812,8 +1015,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
   $('channel').addEventListener('change', () => {
     channel = $('channel').value.trim().toLowerCase().replace(/^#/, '') || 'otacat';
-    emoteRoom = null; emoteChan = { ffz: [], bttv: [], stv: [] }; rebuildEmotes(); // the new channel's emotes load once chat joins
     localStorage.setItem('channel', channel);
+    $('chatFilter').value = 'all'; [...$('chatFilter').options].slice(2).forEach(o => o.remove());
     loadBroadcaster().then(renderAcct);
     list.innerHTML = '<div class="empty" id="empty">Waiting for chat messages…</div>';
     connect();
