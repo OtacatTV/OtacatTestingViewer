@@ -712,6 +712,13 @@
       cur.push(l); chars += l.length;
     }
     if (cur.length) pages.push(cur);
+    // a last page that's one short line (an emoji, an emote, a word or two) joins the page before,
+    // so the bubble never ends on a page with only "😂" on it
+    if (pages.length > 1) {
+      const last = pages[pages.length - 1];
+      const words = last.length === 1 ? last[0].filter(ch => /[\p{L}\p{N}]/u.test(ch)).length : 99;
+      if (words <= 8) pages[pages.length - 2].push(...pages.pop());
+    }
     return pages.length ? pages : [[]];
   }
 
@@ -907,6 +914,7 @@
     let cmd = e.detail;
     if (typeof cmd === 'string') { try { cmd = JSON.parse(cmd); } catch { return; } }
     if (!cmd || typeof cmd !== 'object') return;
+    if (typeof cmd.json === 'string') { try { const full = JSON.parse(cmd.json); if (full && typeof full === 'object') cmd = full; } catch {} } // the exact pin, untouched by OBS
     if (cmd.id) { if (seen.has(cmd.id)) return; seen.add(cmd.id); if (seen.size > 200) seen.delete(seen.values().next().value); }
     if (cmd.type === 'show') { setSettings(cmd.settings); show(cmd.msg); }
     else if (cmd.type === 'hide') hide();

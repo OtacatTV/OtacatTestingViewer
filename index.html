@@ -96,6 +96,19 @@
   #sendBar { display: none; gap: 6px; padding: 8px; background: var(--panel); border-top: 1px solid var(--line); }
   body.modding #sendBar { display: flex; }
   #sendBar input { flex: 1; }
+  #chatInput { flex: 1; min-width: 0; background: #0b0c18; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
+    font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 84px; overflow-y: auto; outline: none; cursor: text; line-height: 1.5; }
+  #chatInput:focus { border-color: var(--accent); }
+  #chatInput:empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
+  #chatInput img.emo { height: 1.6em; vertical-align: middle; margin: 0 1px; }
+  #sendBar { position: relative; }
+  #emoPick { position: absolute; left: 8px; right: 8px; bottom: 100%; margin-bottom: 4px; display: none; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.5); max-height: 320px; overflow-y: auto; z-index: 20; }
+  #emoPick.open { display: flex; }
+  #emoPick button { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 0; border-radius: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+  #emoPick button img { height: 28px; min-width: 28px; object-fit: contain; }
+  #emoPick button .src { margin-left: auto; font-size: 11px; color: var(--muted); }
+  #emoPick button.on, #emoPick button:hover { background: rgba(255,255,255,.09); }
   #toast { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); background: #262a55; border: 1px solid #3a3f78; color: var(--text); padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
   #toast.show { opacity: 1; }
   #codeBox { margin-top: 10px; padding: 12px; border: 1px solid var(--accent); border-radius: 8px; background: #1a1c3a; font-size: 13px; }
@@ -134,6 +147,10 @@
   .msg.raid .raidTitle { font-weight: 700; color: var(--accent); }
   .msg.raid .raidTag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: var(--accent);
     color: #0e0f1a; font-size: 11px; font-weight: 800; letter-spacing: .5px; vertical-align: 1px; }
+  .msg.gift { background: linear-gradient(90deg, rgba(190,120,255,.18), rgba(190,120,255,.04)); border: 1px solid rgba(190,120,255,.6); }
+  .msg.gift .raidTitle { font-weight: 700; color: #d9b3ff; }
+  .msg.gift .raidTag { background: #b67cff; color: #1a0f26; }
+  .msg.gift .giftTo { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
   .msg.raid .pinHint { font-size: 12px; color: var(--muted); }
   .styleBtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>
@@ -308,7 +325,7 @@
 </div>
 </div>
 <div id="list"><div class="empty" id="empty">Waiting for chat messages…</div></div>
-<form id="sendBar"><input id="chatInput" maxlength="500" placeholder="Send a message to chat…" autocomplete="off"><button>Send</button></form>
+<form id="sendBar"><div id="emoPick" role="listbox" aria-label="Emotes"></div><div id="chatInput" contenteditable="true" role="textbox" aria-label="Send a message to chat" data-placeholder="Send a message to chat…" spellcheck="true"></div><button>Send</button></form>
 <div id="toast" role="status"></div>
 <div id="qrModal" role="dialog" aria-label="QR code for your tablet">
   <div class="qrCard">
@@ -960,7 +977,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       obsReqs.set(requestId, resolve);
       obsWs.send(JSON.stringify({ op: 6, d: { requestType: 'CallVendorRequest', requestId, requestData: {
         vendorName: 'obs-browser', requestType: 'emit_event',
-        requestData: { event_name: 'otacat-cmd', event_data: cmd },
+        requestData: { event_name: 'otacat-cmd', event_data: { ...cmd, json: JSON.stringify(cmd) } }, // OBS drops plain text from lists (the words around emotes), so the whole pin also rides along as one text
       } } }));
       setTimeout(() => { if (obsReqs.has(requestId)) { obsReqs.delete(requestId); resolve({ result: false, comment: 'OBS did not reply' }); } }, 3000);
     });
@@ -1073,6 +1090,91 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     if (!atTop) list.scrollTop += row.offsetHeight;
     while (list.children.length > MAX) list.lastChild.remove();
     return row;
+  }
+
+  const giftRows = new Map(); // community gift id -> its row, so the single gifts that follow join it
+  const tierName = plan => plan === '2000' ? ' Tier 2' : plan === '3000' ? ' Tier 3' : '';
+  function addGift(g) {
+    $('empty')?.remove();
+    const anon = !g.login || g.login === 'ananonymousgifter';
+    const login = anon ? '' : g.login, name = anon ? 'An anonymous gifter' : g.name;
+    const row = document.createElement('div');
+    row.className = 'msg raid gift';
+    row.dataset.login = login;
+    row._msg = { id: '', login, name, color: g.color, text: g.pin, sourceRoom: g.sourceRoom || '', foreign: !!g.foreign };
+    const ph = document.createElement('div'); ph.className = 'ph';
+    row.appendChild(ph);
+    if (login) avatarFor(login).then(url => {
+      if (!url) return;
+      const img = document.createElement('img'); img.src = url; img.alt = '';
+      ph.replaceWith(img);
+    });
+    const body = document.createElement('div');
+    if (g.foreign && g.sourceRoom) { // a gift in a partner's chat (shared chat): their icon, like their chatters get
+      row.classList.add('foreign');
+      row.style.setProperty('--chan', chanColor(g.sourceRoom));
+      const chip = document.createElement('span'); chip.className = 'chan';
+      body.appendChild(chip);
+      channelInfo(g.sourceRoom).then(info => {
+        chip.title = 'In ' + info.name + "'s chat"; chip.setAttribute('aria-label', chip.title);
+        if (info.logo) {
+          const cimg = document.createElement('img'); cimg.alt = '';
+          cimg.onerror = () => { cimg.remove(); chip.textContent = (info.name || '?')[0].toUpperCase(); };
+          cimg.src = info.logo; chip.appendChild(cimg);
+        } else chip.textContent = (info.name || '?')[0].toUpperCase();
+      });
+      addChannelOption(g.sourceRoom);
+    }
+    const tag = document.createElement('span'); tag.className = 'raidTag'; tag.textContent = g.tag || 'GIFT';
+    const title = document.createElement('span'); title.className = 'raidTitle'; title.textContent = `${name} ${g.title}`;
+    const time = document.createElement('span'); time.className = 'time';
+    time.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const to = document.createElement('div'); to.className = 'giftTo';
+    if (g.to) to.textContent = g.to;
+    const hint = document.createElement('div'); hint.className = 'pinHint'; hint.textContent = 'Click to pin a thank-you bubble on stream';
+    body.append(tag, title, time, to, hint);
+    row.appendChild(body);
+    row._to = to; row._names = [];
+    row.addEventListener('click', () => highlight(row));
+    applyFilter(row);
+    const atTop = list.scrollTop < 40;
+    list.prepend(row);
+    if (!atTop) list.scrollTop += row.offsetHeight;
+    while (list.children.length > MAX) list.lastChild.remove();
+    return row;
+  }
+  function handleGift(t, kind, where = {}) {
+    const login = t.login || '', name = t['display-name'] || login, color = t.color;
+    const addGiftHere = g => addGift({ ...g, ...where }); // partner-chat gifts carry which chat they came from
+    const tier = tierName(t['msg-param-sub-plan']);
+    const cid0 = t['msg-param-community-gift-id'] || t['msg-param-origin-id'] || '', cid = cid0 && (where.sourceRoom || '') + ':' + cid0;
+    if (kind === 'submysterygift' || kind === 'anonsubmysterygift') { // "X is gifting N subs to the community"
+      const n = parseInt(t['msg-param-mass-gift-count'], 10) || 1;
+      const total = parseInt(t['msg-param-sender-count'], 10) || 0;
+      const subs = n === 1 ? `1${tier} sub` : `${n}${tier} subs`;
+      const row = addGiftHere({ login, name, color, title: `is gifting ${subs} to the community!`,
+        pin: `gifted ${subs} to the community! Thank you!`, to: total > n ? `${total} gifts in this channel so far` : '' });
+      if (cid) giftRows.set(cid, row);
+      return;
+    }
+    if (kind === 'subgift' || kind === 'anonsubgift') { // one sub to one person
+      const rName = t['msg-param-recipient-display-name'] || t['msg-param-recipient-user-name'] || t['msg-param-recipient-name'] || 'someone';
+      const group = cid && giftRows.get(cid);
+      if (group && group.isConnected) { // part of a community gift: list the name on that entry
+        group._names.push(rName);
+        group._to.textContent = 'To: ' + group._names.join(', ');
+        return;
+      }
+      const months = parseInt(t['msg-param-gift-months'], 10) || 1;
+      const what = months > 1 ? `${months} months of${tier || ' a'} sub` : `a${tier} sub`;
+      addGiftHere({ login, name, color, title: `gifted ${what} to ${rName}!`, pin: `gifted ${what} to ${rName}! Thank you!` });
+      return;
+    }
+    // giftpaidupgrade / anongiftpaidupgrade / primepaidupgrade: someone keeps their sub going
+    const from = t['msg-param-sender-name'] || t['msg-param-sender-login'] || '';
+    const title = kind === 'primepaidupgrade' ? 'switched from Prime to a paid sub!'
+      : from ? `is continuing the gift sub they got from ${from}!` : 'is continuing their gift sub!';
+    addGiftHere({ login, name, color, tag: 'SUB', title, pin: title.replace(/!$/, '') + '. Thank you!' });
   }
 
   async function highlight(row, extra = {}) {
@@ -1768,15 +1870,151 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
   }
 
+  // ---------- emote search in the chat box: type ":" and a few letters ----------
+  let twitchEmotes = null, twitchEmotesFor = '';
+  async function loadTwitchEmotes() { // your channel's emotes + Twitch globals (needs the login, no extra permission)
+    const key = mod.broadcasterId || '';
+    if (twitchEmotes && twitchEmotesFor === key) return;
+    twitchEmotesFor = key; twitchEmotes = new Map();
+    const add = (j, src) => ((j && j.data) || []).forEach(e => { if (e && e.name && e.images && e.images.url_2x) twitchEmotes.set(e.name, { url: e.images.url_2x, src }); });
+    try { if (key) add(await helix('chat/emotes?broadcaster_id=' + encodeURIComponent(key)), 'Channel'); } catch {}
+    try { add(await helix('chat/emotes/global'), 'Twitch'); } catch {}
+    if (picking) findEmotes();
+  }
+  function allEmotes() { // name -> { url, src }; your channel's first
+    const m = new Map();
+    for (const [n, e] of emoteMap) m.set(n, { url: e.url, src: '7TV/BTTV/FFZ' });
+    for (const [n, url] of seenTwitchEmotes) if (!m.has(n)) m.set(n, { url, src: 'Seen in chat' });
+    for (const [n, e] of (twitchEmotes || [])) m.set(n, e);
+    return m;
+  }
+  const pick = $('emoPick'), input = $('chatInput');
+  // The chat box holds text and emote pictures. Each picture keeps its emote name, which is what gets sent.
+  function chatText() {
+    let t = '';
+    const walk = n => n.childNodes.forEach(c => {
+      if (c.nodeType === 3) t += c.data;
+      else if (c.nodeName === 'IMG') t += c.dataset.name || c.alt || '';
+      else if (c.nodeName === 'BR') t += ' ';
+      else walk(c);
+    });
+    walk(input);
+    return t.replace(/\u00a0/g, ' ');
+  }
+  function clearChat() { input.replaceChildren(); }
+  function emoImg(name, url) {
+    const im = document.createElement('img'); im.className = 'emo'; im.src = url; im.alt = name; im.title = name;
+    im.dataset.name = name; im.draggable = false;
+    im.onerror = () => im.replaceWith(document.createTextNode(name));
+    return im;
+  }
+  function caretText() { // the text node the caret is in, and where
+    const sel = getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed || !input.contains(sel.anchorNode)) return null;
+    let node = sel.anchorNode, off = sel.anchorOffset;
+    if (node.nodeType !== 3) { // caret sits between elements: use the text just before it, if any
+      const prev = node.childNodes[off - 1];
+      if (!prev || prev.nodeType !== 3) return null;
+      node = prev; off = prev.data.length;
+    }
+    return { node, off };
+  }
+  function putCaret(node, off) {
+    const r = document.createRange(); r.setStart(node, off); r.collapse(true);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  }
+  function swapWord(node, from, to, name, url) { // replace node.data[from..to) with the emote picture and a space after it
+    const after = node.splitText(to); node.data = node.data.slice(0, from);
+    const im = emoImg(name, url);
+    after.data = after.data.replace(/^[ \u00a0]*/, '');
+    const sp = document.createTextNode('\u00a0' + after.data); // non-breaking: a plain trailing space can vanish in an editable box
+    after.replaceWith(sp);
+    node.after(im); im.after(sp);
+    if (!node.data) node.remove();
+    putCaret(sp, 1);
+  }
+  let picking = null, pickItems = [], pickOn = 0; // picking = { node, start, end, q } of the ":word" being typed
+  function closePick() { picking = null; pick.classList.remove('open'); pick.replaceChildren(); }
+  function findEmotes() {
+    const c = caretText();
+    const before = c ? c.node.data.slice(0, c.off).replace(/\u00a0/g, ' ') : '';
+    const m = before.match(/(^|\s):([\w-]{2,})$/);
+    if (!m) return closePick();
+    picking = { node: c.node, start: c.off - m[2].length - 1, end: c.off, q: m[2].toLowerCase() };
+    loadTwitchEmotes();
+    const q = picking.q, hits = [];
+    for (const [name, e] of allEmotes()) {
+      const low = name.toLowerCase(), at = low.indexOf(q);
+      if (at < 0) continue;
+      let best = 3; // 0: name starts with it, 1: a word inside it does (otacat1Catthink), 3: somewhere in the middle
+      for (let i = at; i >= 0 && best > 0; i = low.indexOf(q, i + 1))
+        best = Math.min(best, i === 0 ? 0 : (/[A-Z]/.test(name[i]) && !/[A-Z]/.test(name[i - 1])) || /[\d_-]/.test(name[i - 1]) ? 1 : 3);
+      hits.push({ name, ...e, rank: best + (e.src === 'Channel' ? -1 : 0), len: name.length });
+    }
+    hits.sort((a, b) => a.rank - b.rank || a.len - b.len || a.name.localeCompare(b.name));
+    pickItems = hits.slice(0, 30); pickOn = 0;
+    if (!pickItems.length) return pick.classList.remove('open');
+    pick.replaceChildren(...pickItems.map((h, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option');
+      const im = document.createElement('img'); im.src = h.url; im.alt = ''; im.loading = 'lazy';
+      const nm = document.createElement('span'); nm.textContent = h.name;
+      const sr = document.createElement('span'); sr.className = 'src'; sr.textContent = h.src;
+      b.append(im, nm, sr);
+      b.addEventListener('mousedown', ev => { ev.preventDefault(); usePick(i); }); // mousedown: keep the box focused
+      return b;
+    }));
+    pick.classList.add('open'); markPick();
+  }
+  function markPick() {
+    [...pick.children].forEach((b, i) => b.classList.toggle('on', i === pickOn));
+    pick.children[pickOn]?.scrollIntoView({ block: 'nearest' });
+  }
+  function usePick(i) {
+    const h = pickItems[i]; if (!h || !picking || !picking.node.isConnected) return closePick();
+    swapWord(picking.node, picking.start, picking.end, h.name, h.url);
+    closePick(); input.focus();
+  }
+  function autoSwap() { // typed an emote's exact name and then a space: show it as the picture too
+    const c = caretText(); if (!c) return;
+    const before = c.node.data.slice(0, c.off).replace(/\u00a0/g, ' ');
+    const m = before.match(/(^|\s)(\S+) $/); if (!m) return;
+    const e = allEmotes().get(m[2]); if (!e) return;
+    const from = c.off - 1 - m[2].length;
+    c.node.data = c.node.data.slice(0, c.off - 1) + c.node.data.slice(c.off); // drop the typed space; swapWord adds one
+    swapWord(c.node, from, c.off - 1, m[2], e.url);
+  }
+  input.addEventListener('input', e => {
+    if (!input.textContent && !input.querySelector('img')) clearChat(); // keep it truly empty, so the placeholder shows
+    if (e.inputType === 'insertText' && e.data === ' ') autoSwap();
+    findEmotes();
+  });
+  input.addEventListener('click', findEmotes);
+  input.addEventListener('blur', () => setTimeout(closePick, 150));
+  input.addEventListener('paste', e => { // paste as plain text
+    e.preventDefault();
+    const t = (e.clipboardData && e.clipboardData.getData('text/plain') || '').replace(/[\r\n]+/g, ' ');
+    document.execCommand('insertText', false, t);
+  });
+  input.addEventListener('drop', e => e.preventDefault());
+  input.addEventListener('keydown', e => {
+    if (pick.classList.contains('open')) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); pickOn = (pickOn + (e.key === 'ArrowDown' ? 1 : -1) + pickItems.length) % pickItems.length; markPick(); return; }
+      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); usePick(pickOn); return; }
+      if (e.key === 'Escape') { e.preventDefault(); closePick(); return; }
+    }
+    if (e.key === 'Enter') { e.preventDefault(); $('sendBar').requestSubmit(); } // one line: Enter sends
+  });
+
   $('sendBar').addEventListener('submit', async e => {
     e.preventDefault();
-    const text = $('chatInput').value.trim();
+    const text = chatText().replace(/\s+/g, ' ').trim();
     if (!text || !mod.me || !mod.broadcasterId) return;
+    if (text.length > 500) return toast('Too long for Twitch chat (500 characters max).');
     try {
       const r = await helix('chat/messages', { method: 'POST', body: JSON.stringify({ broadcaster_id: mod.broadcasterId, sender_id: mod.me.id, message: text }) });
       const res = r?.data?.[0];
       if (res && !res.is_sent) return toast('Not sent: ' + (res.drop_reason?.message || 'Twitch dropped it'));
-      $('chatInput').value = '';
+      clearChat();
     } catch (err) { if (err.message !== 'expired') toast("Couldn't send: " + err.message); }
   });
   $('acct').onclick = () => {
@@ -1802,6 +2040,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
   // ---------- emotes: Twitch (marked in each chat message) + BetterTTV, FrankerFaceZ and 7TV ----------
   let emoteMap = new Map(), emoteRoom = null;
+  const seenTwitchEmotes = new Map(); // Twitch emotes that showed up in chat (for the : emote search)
   let emoteGlobal = { ffz: [], bttv: [], stv: [] }, emoteChan = { ffz: [], bttv: [], stv: [] };
   const getJson = url => fetch(url).then(r => r.ok ? r.json() : null).catch(() => null);
   const ratioOf = (w, h) => w > 0 && h > 0 ? Math.round(w / h * 100) / 100 : 0; // width ÷ height when the service tells us (0 = unknown)
@@ -1839,7 +2078,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       for (const r of pos.split(',')) {
         const [a, b] = r.split('-').map(Number);
         if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b >= a && b < chars.length && !/\s/.test(chars.slice(a, b + 1).join(''))) // only whole words, in case positions are off
-          ranges.push([a, b, `https://static-cdn.jtvnw.net/emoticons/v2/${id}/default/dark/2.0`]);
+        { ranges.push([a, b, `https://static-cdn.jtvnw.net/emoticons/v2/${id}/default/dark/2.0`]); seenTwitchEmotes.set(chars.slice(a, b + 1).join(''), `https://static-cdn.jtvnw.net/emoticons/v2/${id}/default/dark/2.0`); }
       }
     }
     ranges.sort((x, y) => x[0] - y[0]);
@@ -1912,11 +2151,27 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           sourceRoom: src || '', foreign: !!src && src !== p.tags['room-id'], firstMsg: p.tags['first-msg'] === '1' });
       }
       else if (p.command === 'USERNOTICE') { // subs / resubs and watch streaks become "level up" lines
-        const t = p.tags, kind = t['msg-id'];
+        const t = p.tags;
+        const shared = t['msg-id'] === 'sharedchatnotice', srcRoom = t['source-room-id'] || '';
+        if (srcRoom) noteSharedRoom(srcRoom);
+        if (shared) { // something happened in a partner's chat during shared chat
+          const sk = t['source-msg-id'] || '', where = { sourceRoom: srcRoom, foreign: !!srcRoom && srcRoom !== t['room-id'] };
+          if (/^(anon)?sub(mystery)?gift$|paidupgrade$/.test(sk)) handleGift(t, sk, where);
+          else if (sk === 'sub' || sk === 'resub') {
+            const months = Math.max(1, parseInt(t['msg-param-cumulative-months'], 10) || 1);
+            const login = t.login || '', nm = t['display-name'] || login;
+            const what = months > 1 ? `subscribed for ${months} months!` : 'just subscribed!';
+            addGift({ login, name: nm, color: t.color, tag: 'SUB', title: what, pin: what.replace(/!$/, '') + '! Thank you!',
+              to: p.trailing ? '“' + p.trailing + '”' : '', ...where });
+          }
+          return;
+        }
+        const kind = t['msg-id'];
         if (kind === 'raid') { // someone raided your channel
           const rl = t['msg-param-login'] || t.login || '';
           addRaid({ login: rl, name: t['msg-param-displayName'] || t['display-name'] || rl, color: t.color, viewers: t['msg-param-viewerCount'] });
         }
+        if (/^(anon)?sub(mystery)?gift$|paidupgrade$/.test(kind || '')) handleGift(t, kind); // gifted subs
         let lvl = null;
         if (kind === 'sub' || kind === 'resub') lvl = { kind: 'sub', n: Math.max(1, parseInt(t['msg-param-cumulative-months'], 10) || 1) };
         else if (kind === 'viewermilestone' && t['msg-param-category'] === 'watch-streak') { const n = parseInt(t['msg-param-value'], 10); if (n > 0) lvl = { kind: 'streak', n }; }
