@@ -153,6 +153,96 @@
   .msg.gift .giftTo { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
   .msg.raid .pinHint { font-size: 12px; color: var(--muted); }
   .styleBtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+  #callPrevWrap { position: relative; width: 100%; max-width: 520px; aspect-ratio: 1000 / 720; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #151730; margin: 4px 0 2px; }
+  #callPreview { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+  #animGrid h3 { margin: 12px 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  #animGrid .agrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 18px; }
+  #callBar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: linear-gradient(90deg, #3a2a05, #1d1a3a); border-bottom: 2px solid var(--accent); box-shadow: 0 6px 18px -8px rgba(255,216,74,.5); }
+  #callBar[hidden] { display: none !important; }
+  #callBar.ringing .cbIcon { animation: cbRing .6s steps(2) infinite; }
+  @keyframes cbRing { 50% { transform: rotate(-18deg) scale(1.1); } }
+  .cbIcon { font-size: 22px; }
+  .cbText { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  .cbText b { color: var(--accent); font-size: 14px; }
+  #callBar button { padding: 9px 14px; font-size: 14px; }
+  #callBar .cbGo { background: linear-gradient(#1f7a44, #17603a); border-color: #35b36a; }
+  #callBar .cbGo:hover { background: linear-gradient(#25904f, #1b6f42); }
+  #callBar .cbStop { background: linear-gradient(#8a2537, #6d1c2b); border-color: #c2405a; }
+  /* ================= design pass ================= */
+  [hidden] { display: none !important; }
+  :root { --bg:#0c0d18; --panel:#151730; --panel2:#1b1e3d; --line:#2a2e58; --line2:#3a3f7a; --text:#e9eaf7; --muted:#8e93bd;
+    --accent:#ffd84a; --accent2:#ffb03a; --good:#3ecf74; --bad:#e0485e; --r:9px; }
+  body { font: 13.5px/1.45 system-ui, 'Segoe UI', sans-serif; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: #2c3060; border-radius: 10px; border: 2px solid var(--bg); } ::-webkit-scrollbar-track { background: transparent; }
+  /* controls */
+  input, select, #chatFilter, .field select { background: #0a0b17; color: var(--text); border: 1px solid var(--line); border-radius: var(--r); padding: 7px 10px; font: inherit; transition: border-color .15s, box-shadow .15s; }
+  input:focus, select:focus, #chatInput:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,216,74,.15); }
+  input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; vertical-align: -3px; padding: 0; box-shadow: none; }
+  input[type=range] { box-shadow: none !important; border: 0; background: none; }
+  button { background: linear-gradient(#2a2f60, #232752); color: var(--text); border: 1px solid var(--line2); border-radius: var(--r); padding: 7px 11px; font: 600 13px/1.2 inherit; font-family: inherit;
+    cursor: pointer; transition: background .15s, border-color .15s, transform .05s; white-space: nowrap; }
+  button:hover { background: linear-gradient(#333972, #2b305f); border-color: #4a50a0; }
+  button:active { transform: translateY(1px); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.hide, .modbtns .danger { background: linear-gradient(#6a2232, #551b29); border-color: #93364b; }
+  button.hide:hover { background: linear-gradient(#7a2739, #63202f); }
+  button.on { background: linear-gradient(#4a3f12, #3a320e); border-color: var(--accent); color: var(--accent); }
+  /* header */
+  header { gap: 6px; padding: 8px 10px; background: linear-gradient(180deg, #1a1d3c, var(--panel)); border-bottom: 1px solid var(--line); }
+  header h1 { font: 800 13px/1 system-ui, sans-serif; letter-spacing: 1.5px; color: var(--accent); text-shadow: 0 0 12px rgba(255,216,74,.35); margin-right: 4px; }
+  #collapse, #expand { padding: 7px 10px; }
+  #channel { width: 120px; }
+  #acct.in { border-color: var(--good); box-shadow: inset 0 0 0 1px rgba(62,207,116,.35); }
+  /* status row: pills */
+  .status { flex-wrap: wrap; gap: 6px; padding: 6px 10px; background: #10122a; border-bottom: 1px solid var(--line); }
+  .status > span { display: inline-flex; align-items: center; gap: 2px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: #14173a; font-size: 11.5px; color: var(--muted); }
+  .status > span:last-child { border: 0; background: none; padding-left: 2px; }
+  .dot { width: 7px; height: 7px; background: var(--bad); box-shadow: 0 0 6px rgba(224,72,94,.7); }
+  .dot.on { background: var(--good); box-shadow: 0 0 6px rgba(62,207,116,.7); }
+  #mini { padding: 6px 10px; background: linear-gradient(180deg, #1a1d3c, var(--panel)); }
+  /* panels */
+  #setup, #style { max-height: 72vh; overflow-y: auto; padding: 10px 12px 14px; background: #0f1127; border-bottom: 1px solid var(--line); box-shadow: inset 0 8px 16px -12px rgba(0,0,0,.8); }
+  .tabs { position: sticky; top: -10px; z-index: 3; display: flex; gap: 4px; overflow-x: auto; padding: 8px 0 10px; margin-top: -2px; background: #0f1127; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; padding: 6px 12px; border-radius: 999px; background: #171a38; border-color: var(--line); color: var(--muted); font-weight: 600; }
+  .tabs button:hover { color: var(--text); background: #1f2347; }
+  .tabs button.on { background: var(--accent); border-color: var(--accent); color: #17140a; }
+  #style .tabs { margin-top: 8px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0 0 10px; }
+  .card h4, #setup .card h4 { margin: 0 0 6px !important; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+  .card h4 .opt { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 11.5px; color: var(--muted); }
+  #setup ol { margin: 2px 0 8px; padding-left: 18px; line-height: 1.5; }
+  #setup .row { margin-top: 6px; } #setup .row input { font-family: inherit; font-size: 13px; }
+  .acctRow { gap: 8px; margin-top: 8px; }
+  .acctRow input:not([type=checkbox]):not([type=range]):not([type=file]) { min-width: 0; }
+  input[type=file] { padding: 5px; font-size: 12px; color: var(--muted); max-width: 100%; }
+  input[type=file]::file-selector-button { background: #262a58; color: var(--text); border: 1px solid var(--line2); border-radius: 7px; padding: 5px 10px; margin-right: 8px; font: inherit; cursor: pointer; }
+  /* style panel */
+  #previewWrap { border-radius: 12px; border-color: var(--line); box-shadow: 0 8px 24px -14px #000; }
+  .sgroup { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-top: 0; }
+  .field { padding: 5px 0; }
+  .field .lbl { font-size: 12px; } .field .lbl b { color: var(--accent); font-weight: 700; }
+  .field input[type=color] { height: 32px; border-radius: 8px; cursor: pointer; }
+  .chip { background: #14173a; transition: border-color .15s; } .chip:has(input:checked) { border-color: var(--accent); color: var(--accent); }
+  .styleBtns { gap: 6px; margin-top: 10px; }
+  #backup { border-radius: 12px; background: var(--panel); }
+  /* chat list */
+  #list { padding: 6px 8px; }
+  .msg { padding: 8px 10px; border-radius: 10px; margin: 1px 0; transition: background .12s, border-color .12s; }
+  .msg:hover { background: #181b38; border-color: var(--line); }
+  .msg.live { background: linear-gradient(90deg, rgba(255,216,74,.14), rgba(53,82,208,.22)); border-color: var(--accent); box-shadow: 0 0 0 1px rgba(255,216,74,.25), 0 0 18px -6px rgba(255,216,74,.5); }
+  .msg img, .msg .ph { width: 34px; height: 34px; border-radius: 8px; }
+  .msg .time { opacity: .8; }
+  .empty { font-size: 13px; }
+  .modbtns button { padding: 3px 8px; font-size: 11.5px; border-radius: 7px; }
+  /* send bar */
+  #sendBar { padding: 8px 10px; background: linear-gradient(0deg, #1a1d3c, var(--panel)); }
+  #chatInput { border-radius: var(--r); padding: 8px 10px; }
+  #sendBar > button { background: linear-gradient(#3c4496, #2f3680); border-color: #5560c0; }
+  #emoPick { border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.6); }
+  #toast { border-radius: 10px; background: #20244d; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  .qrCard { border-radius: 16px; }
 </style>
 </head>
 <body>
@@ -176,10 +266,10 @@
   <button id="acct" title="Log in to delete, time out and ban from here">🛡 Log in to moderate</button>
 </header>
 <div id="setup">
-  <div id="tabletOnly" style="display:none">
+  <div id="tabletOnly" class="card" style="display:none">
     <h4>Pair this tablet with your OBS dock</h4>
     <ol>
-      <li>On the PC, in the OBS dock: <b>⚙ Setup → Using a tablet → Show QR</b>, and scan it with this tablet's camera.</li>
+      <li>On the PC, in the OBS dock: <b>⚙ Setup → 📱 Tablet → Show QR</b>, and scan it with this tablet's camera.</li>
       <li>Or type the dock's pairing code here:</li>
     </ol>
     <div class="row">
@@ -190,45 +280,80 @@
     <p class="hint">Keep OBS open with the Chat Highlighter dock: the tablet sends each pin to the dock, and the dock puts it on stream.</p>
   </div>
   <div id="dockOnly">
-  <h4>1 · Connect to OBS</h4>
-  <ol>
-    <li>In OBS: <b>Tools → WebSocket Server Settings</b>, tick <b>Enable WebSocket server</b> and <b>Enable Authentication</b>, then click <b>Apply</b>.</li>
-    <li>Click <b>Show Connect Info</b> and copy the <b>Server Password</b> here. (Port is normally 4455.)</li>
-  </ol>
-  <div class="row">
-    <input id="obsPass" type="password" placeholder="OBS WebSocket password" autocomplete="off">
-    <input id="obsPort" placeholder="Port" value="4455" style="max-width:80px" inputmode="numeric">
-    <button id="obsSave">Save &amp; connect</button>
-  </div>
-  <p id="obsInfo" class="hint">Not connected yet.</p>
+  <nav class="tabs" id="setupTabs" role="tablist">
+    <button data-tab="conn" role="tab">🔌 Connections</button>
+    <button data-tab="overlay" role="tab">🖥 Overlay</button>
+    <button data-tab="auto" role="tab">🤖 Auto-pin</button>
+    <button data-tab="call" role="tab">📞 Call-in</button>
+    <button data-tab="tablet" role="tab">📱 Tablet</button>
+  </nav>
 
-  <h4>2 · Add the overlay</h4>
-  <ol>
-    <li>In OBS: <b>Sources → + → Browser</b>. Tick <b>Local file</b> and choose <b>overlay.html</b> from this same folder.</li>
-    <li>Width <b>1920</b>, Height <b>1080</b>, and tick <b>Control audio via OBS</b>. Then click <b>Test</b> up top.</li>
-  </ol>
+  <section class="tab" data-tab="conn">
+    <div class="card">
+      <h4>OBS</h4>
+      <ol>
+        <li>In OBS: <b>Tools → WebSocket Server Settings</b>, tick <b>Enable WebSocket server</b> and <b>Enable Authentication</b>, then <b>Apply</b>.</li>
+        <li>Click <b>Show Connect Info</b> and copy the <b>Server Password</b> here. (Port is normally 4455.)</li>
+      </ol>
+      <div class="row">
+        <input id="obsPass" type="password" placeholder="OBS WebSocket password" autocomplete="off">
+        <input id="obsPort" placeholder="Port" value="4455" style="max-width:80px" inputmode="numeric">
+        <button id="obsSave">Save &amp; connect</button>
+      </div>
+      <p id="obsInfo" class="hint">Not connected yet.</p>
+    </div>
+    <div class="card" id="sbBox">
+      <h4>Streamer.bot <span class="opt">optional · used for follow alerts and call-in actions</span></h4>
+      <ol>
+        <li>In Streamer.bot: <b>Servers/Clients → WebSocket Server</b>. Tick <b>Auto Start</b>, Address <code>127.0.0.1</code>, Port <code>8080</code>, Endpoint <code>/</code>, then <b>Start Server</b>.</li>
+        <li>For follow alerts, its Twitch account must be connected as the broadcaster (<b>Platforms → Twitch → Accounts</b>).</li>
+        <li>Using a password there (<b>Authentication</b> ticked)? Type the same one below, then <b>Connect</b>.</li>
+      </ol>
+      <div class="row">
+        <input id="sbPort" placeholder="Port" value="8080" style="max-width:80px" inputmode="numeric" title="Streamer.bot WebSocket Server port">
+        <input id="sbPass" type="password" placeholder="Streamer.bot password (if set)" autocomplete="off">
+        <button id="sbSave">Connect</button>
+      </div>
+    </div>
+    <div class="card" id="loginCard">
+      <h4 id="modSetup">Twitch login <span class="opt">optional · moderate, chat and follows from here</span></h4>
+      <ol>
+        <li>Go to <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> → <b>Register Your Application</b>
+          (or use the app you already made). Category <b>Chat Bot</b>, client type <b>Public</b>. For the redirect URL, <code>http://localhost</code> is fine.</li>
+        <li>Paste its <b>Client ID</b> here and click <b>Log in with Twitch</b>. You'll get a short code to enter at <b>twitch.tv/activate</b>.</li>
+      </ol>
+      <div class="row"><input id="clientId" placeholder="Client ID" autocomplete="off"></div>
+      <div class="acctRow">
+        <button id="loginBtn">Log in with Twitch</button>
+        <span id="acctInfo" class="hint">Not logged in.</span>
+        <button id="logoutBtn" style="display:none">Log out</button>
+        <label class="hint">Timeout length
+          <select id="timeoutLen">
+            <option value="60">1 minute</option><option value="600">10 minutes</option>
+            <option value="3600">1 hour</option><option value="86400">1 day</option>
+          </select>
+        </label>
+      </div>
+      <div id="codeBox" style="display:none"></div>
+      <p class="hint" id="savedNote">Your login and passwords are saved only in this dock on this PC.</p>
+    </div>
+  </section>
 
-  <h4>3 · Using a tablet too (optional)</h4>
-  <ol>
-    <li>Press <b>Show QR</b> and scan it with the tablet's camera. The tablet opens the panel and pairs with this dock.</li>
-    <li>From then on: open OBS, open the panel on the tablet. Pins go tablet → this dock → stream (over your Wi-Fi when it can).</li>
-  </ol>
-  <label class="hint" for="tabletBase">Tablet page address (your GitHub Pages site)</label>
-  <div class="row"><input id="tabletBase" autocomplete="off" spellcheck="false"></div>
-  <div class="acctRow">
-    <button id="pairQr">📱 Show QR</button>
-    <button id="pairCopy">Copy tablet link</button>
-    <button id="pairNew" title="Unpairs every tablet that has the old code">New pairing code</button>
-    <span class="hint">Pairing code: <b id="pairCode"></b></span>
-  </div>
-  <p id="tabletInfo" class="hint">Tablet link starting…</p>
-
-  <h4>⚡ Switch on with the bubble (optional)</h4>
-  <ol>
-    <li>Filters and sources listed here turn <b>on</b> when a message is pinned and <b>off</b> once the bubble has closed, so they cost nothing while it's hidden.</li>
-    <li><b>Filter</b>: the source it sits on + the filter's name. <b>Source</b>: the scene (or group) + the source's name. Names must match OBS exactly.</li>
-    <li>Hiding the overlay's own source? In its Properties, leave <b>Shutdown source when not visible</b> unticked.</li>
-  </ol>
+  <section class="tab" data-tab="overlay">
+    <div class="card">
+      <h4>Add the speech bubble to OBS</h4>
+      <ol>
+        <li>In OBS: <b>Sources → + → Browser</b>. Tick <b>Local file</b> and choose <b>overlay.html</b> from this same folder.</li>
+        <li>Width <b>1920</b>, Height <b>1080</b>, and tick <b>Control audio via OBS</b>. Then click <b>Test</b> up top.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h4>⚡ Switch on with the bubble <span class="opt">optional</span></h4>
+      <ol>
+        <li>Filters and sources listed here turn <b>on</b> when a message is pinned and <b>off</b> once the bubble has closed, so they cost nothing while it's hidden.</li>
+        <li><b>Filter</b>: the source it sits on + the filter's name. <b>Source</b>: the scene (or group) + the source's name. Names must match OBS exactly.</li>
+        <li>Hiding the overlay's own source? In its Properties, leave <b>Shutdown source when not visible</b> unticked.</li>
+      </ol>
   <div id="fxList"></div>
   <div class="acctRow">
     <button id="fxAddFilter">+ Filter</button>
@@ -238,61 +363,106 @@
   <p id="fxInfo" class="hint"></p>
   <datalist id="dlSources"></datalist><datalist id="dlScenes"></datalist>
 
-  <h4>🤖 Auto-pin (optional)</h4>
-  <ol>
-    <li>Ticked ones pin themselves the moment they happen, in the level-up box. If something is already on screen they wait their turn and play one after another (up to 10 waiting), so they never cut off a message you pinned.</li>
-    <li><b>Follows</b> come from <b>Streamer.bot</b> (if it's running on this PC) or from the Twitch login in step 4 (as the channel's owner or a mod). Subs and watch streaks always come from chat.</li>
-  </ol>
-  <div class="acctRow">
-    <label class="hint"><input type="checkbox" id="autoSub"> Subs &amp; resubs</label>
-    <label class="hint"><input type="checkbox" id="autoStreak"> Watch streaks</label>
-    <label class="hint"><input type="checkbox" id="autoFollow"> Follows</label>
-    <button id="autoTest" title="Queues a pretend sub, watch streak and follow">Test the line</button>
-  </div>
-  <div class="acctRow">
-    <label class="hint">Follows come from
-      <select id="followSrc"><option value="sb">Streamer.bot</option><option value="twitch">Twitch login (step 4)</option></select>
-    </label>
-  </div>
-  <div id="sbBox">
-    <ol>
-      <li>In Streamer.bot: <b>Servers/Clients → WebSocket Server</b>. Tick <b>Auto Start</b>, leave Address <code>127.0.0.1</code>, Port <code>8080</code>, Endpoint <code>/</code>, then click <b>Start Server</b>.</li>
-      <li>Its Twitch account must be connected as the broadcaster (<b>Platforms → Twitch → Accounts</b>) so it hears follows.</li>
-      <li>Using a password there (<b>Authentication</b> ticked)? Type the same one below. Then click <b>Connect</b>.</li>
-    </ol>
-    <div class="row">
-      <input id="sbPort" placeholder="Port" value="8080" style="max-width:80px" inputmode="numeric" title="Streamer.bot WebSocket Server port">
-      <input id="sbPass" type="password" placeholder="Streamer.bot password (if set)" autocomplete="off">
-      <button id="sbSave">Connect</button>
     </div>
-  </div>
-  <p id="autoInfo" class="hint"></p>
-  </div>
+  </section>
 
-  <h4 id="modSetup">4 · Moderating from this dock (optional)</h4>
-  <ol>
-    <li>Go to <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> → <b>Register Your Application</b>
-      (or use the app you already made). Category <b>Chat Bot</b>, client type <b>Public</b>. For the redirect URL, <code>http://localhost</code> is fine.</li>
-    <li>Paste its <b>Client ID</b> here and click <b>Log in with Twitch</b>. You'll get a short code to enter at <b>twitch.tv/activate</b>.</li>
-  </ol>
-  <div class="row"><input id="clientId" placeholder="Client ID" autocomplete="off"></div>
-  <div class="acctRow">
-    <button id="loginBtn">Log in with Twitch</button>
-    <span id="acctInfo" class="hint">Not logged in.</span>
-    <button id="logoutBtn" style="display:none">Log out</button>
-    <label class="hint">Timeout length
-      <select id="timeoutLen">
-        <option value="60">1 minute</option><option value="600">10 minutes</option>
-        <option value="3600">1 hour</option><option value="86400">1 day</option>
-      </select>
-    </label>
+  <section class="tab" data-tab="auto">
+    <div class="card">
+      <h4>🤖 Auto-pin</h4>
+      <ol>
+        <li>Ticked ones pin themselves the moment they happen, in the level-up box. If something is already on screen they wait their turn (up to 10 waiting), so they never cut off a message you pinned.</li>
+        <li><b>Follows</b> come from <b>Streamer.bot</b> or your <b>Twitch login</b> (both set up in Connections). Subs and watch streaks always come from chat.</li>
+      </ol>
+      <div class="acctRow">
+        <label class="hint"><input type="checkbox" id="autoSub"> Subs &amp; resubs</label>
+        <label class="hint"><input type="checkbox" id="autoStreak"> Watch streaks</label>
+        <label class="hint"><input type="checkbox" id="autoFollow"> Follows</label>
+        <button id="autoTest" title="Queues a pretend sub, watch streak and follow">Test the line</button>
+      </div>
+      <div class="acctRow">
+        <label class="hint">Follows come from
+          <select id="followSrc"><option value="sb">Streamer.bot</option><option value="twitch">Twitch login</option></select>
+        </label>
+      </div>
+      <p id="autoInfo" class="hint"></p>
+    </div>
+  </section>
+
+  <section class="tab" data-tab="call" id="callSetup">
+    <div class="card">
+      <h4>📞 Call-in box</h4>
+      <ol>
+        <li>Add <b>call-in\call.html</b> to OBS as its own Browser source (1200 × 860). Google Voice calls open it by themselves (see CALL-IN-SETUP.txt).</li>
+        <li>Put your pictures in <b>call-in\characters</b> and <b>call-in\backgrounds</b> (or other folders inside <b>call-in</b>), then choose those folders here. Every picture in them is used: each call picks one character and one background at random.</li>
+        <li>Give each character a talking sprite named with <b>-talk</b>: <b>Pork.gif</b> uses <b>pork-talk.gif</b> while the caller speaks. Added or removed pictures? Choose the folder again.</li>
+      </ol>
+  <div class="acctRow"><b>Characters</b> <button type="button" id="callCharsBtn">📁 Choose folder</button><input type="file" id="callChars" webkitdirectory directory hidden></div>
+  <p id="callCharList" class="hint"></p>
+  <div class="acctRow"><b>Backgrounds</b> <button type="button" id="callBgsBtn">📁 Choose folder</button><input type="file" id="callBgs" webkitdirectory directory hidden></div>
+  <p id="callBgList" class="hint"></p>
+  <div class="acctRow">Colors <select id="callTheme"><option value="nerv">Black + orange</option><option value="card">Blue + white</option></select></div>
+  <div class="acctRow">Sound effects <input type="range" id="callSfx" min="0" max="1" step="0.05"> <span id="callSfxVal"></span>
+    <span class="hint">(tick <b>Control audio via OBS</b> on the call box's source)</span></div>
+    </div>
+    <div class="card" id="animCard">
+      <h4>Character animation <span class="opt">live preview, no sound · changes save and go to the call box right away</span></h4>
+      <div id="callPrevWrap"><iframe id="callPreview" title="Call box preview"></iframe></div>
+      <div class="acctRow">Preview shows <select id="animMode"><option value="both">Both (switching, like a real call)</option><option value="talk">Talking</option><option value="quiet">Quiet</option></select></div>
+      <div class="acctRow"><button type="button" id="animNext">↻ Next character</button><button type="button" id="animEntrance">▶ Replay entrance</button><button type="button" id="animReset">Reset animation</button></div>
+      <div id="animGrid"></div>
+    </div>
+    <div class="card">
+      <h4>Show &amp; hide automatically</h4>
+      <div class="acctRow"><label><input type="checkbox" id="callAutoShow"> Show the call box only during calls</label></div>
+      <div class="acctRow">Its OBS source name <input id="callSource" placeholder="Call-in box" style="width:160px"></div>
+      <p class="hint">Keep <b>Shutdown source when not visible</b> unticked on that source, so it still hears the next call while hidden.</p>
+    </div>
+    <div class="card">
+      <h4>Streamer.bot actions <span class="opt">optional · uses the Streamer.bot connection in Connections</span></h4>
+      <div class="acctRow">Wait before the box opens <input id="callDelay" type="number" min="0" max="60" step="0.1" style="width:80px"> seconds
+        <span class="hint">(the “rings” action runs right away; the box's animation starts after this)</span></div>
+      <div class="acctRow">When it rings <input id="sbRing" placeholder="action name or ID" style="width:220px"></div>
+      <div class="acctRow">When answered <input id="sbAnswer" placeholder="action name or ID" style="width:220px"></div>
+      <div class="acctRow">When it ends <input id="sbEnd" placeholder="action name or ID" style="width:220px"> <button id="sbTest">Test ring action</button></div>
+      <p class="hint">Use an action's exact name, or its ID (in Streamer.bot: right-click the action → Copy Action Id). They get an argument <code>callState</code> (ring / answer / end).</p>
+    </div>
+    <div class="card">
+      <h4>Try it</h4>
+  <div class="acctRow"><button id="callRing">Test ring</button><button id="callAnswer">Test answer</button><button id="callEnd">Test hang up</button><button id="callReset">Use the test cats</button></div>
+  <p id="callInfo" class="hint"></p>
+    </div>
+    <div class="card">
+      <h4>Answer from the dock, iPad or Stream Deck</h4>
+      <p class="hint">When Google Voice rings, a call bar appears above the chat (on the iPad too) with <b>Answer</b>, <b>Accept (press 1)</b>, <b>Decline</b> and <b>Hang up</b>. It needs the Google Voice tab open with the script v1.2 or newer.</p>
+      <p class="hint"><b>Stream Deck:</b> in Streamer.bot make an action with the sub-action <i>OBS → Raw</i>, request <code>BroadcastCustomEvent</code>, and this data. Point a Stream Deck button at that action.</p>
+      <div class="acctRow"><select id="sdAct"><option value="smart">One button does it all (answer → accept → hang up)</option><option value="answer">Answer</option><option value="accept">Accept (press 1)</option><option value="hangup">Hang up / decline</option></select></div>
+      <div class="acctRow"><input id="sdJson" readonly style="flex:1;font-family:monospace"><button id="sdCopy">Copy</button></div>
+    </div>
+  </section>
+
+  <section class="tab" data-tab="tablet">
+    <div class="card">
+      <h4>📱 Using a tablet too</h4>
+      <ol>
+        <li>Press <b>Show QR</b> and scan it with the tablet's camera. The tablet opens the panel and pairs with this dock.</li>
+        <li>From then on: open OBS, open the panel on the tablet. Pins go tablet → this dock → stream (over your Wi-Fi when it can).</li>
+      </ol>
+      <label class="hint" for="tabletBase">Tablet page address (your GitHub Pages site)</label>
+      <div class="row"><input id="tabletBase" autocomplete="off" spellcheck="false"></div>
+      <div class="acctRow">
+        <button id="pairQr">📱 Show QR</button>
+        <button id="pairCopy">Copy tablet link</button>
+        <button id="pairNew" title="Unpairs every tablet that has the old code">New pairing code</button>
+        <span class="hint">Pairing code: <b id="pairCode"></b></span>
+      </div>
+      <p id="tabletInfo" class="hint">Tablet link starting…</p>
+    </div>
+  </section>
   </div>
-  <div id="codeBox" style="display:none"></div>
-  <p class="hint" id="savedNote">Your login and OBS password are saved only in this dock on this PC.</p>
 </div>
 <div id="style">
   <div id="previewWrap"><iframe id="previewFrame" src="overlay.html#preview" title="Preview" allow="autoplay"></iframe></div>
-  <div class="grid" id="styleGrid"></div>
+  <div id="styleGrid"></div>
   <div class="styleBtns">
     <button id="replay">↻ Replay preview</button>
     <button id="replaySound">🔊 Replay with sound</button>
@@ -323,6 +493,14 @@
   <span id="sharedStatus" class="hint" title="Whether Twitch is sending shared-chat (Stream Together) info">Shared chat: not seen yet</span>
   <span class="hint">Click a message to put it on stream.</span>
 </div>
+</div>
+<div id="callBar" hidden role="region" aria-label="Phone call">
+  <span class="cbIcon" aria-hidden="true">📞</span>
+  <span class="cbText"><b id="cbTitle">Incoming call</b><span id="cbSub" class="hint"></span></span>
+  <button id="cbAnswer" class="cbGo" data-act="answer">Answer</button>
+  <button id="cbAccept" class="cbGo" data-act="accept">Accept (press 1)</button>
+  <button id="cbDecline" class="cbStop" data-act="decline">Decline</button>
+  <button id="cbHang" class="cbStop" data-act="hangup">Hang up</button>
 </div>
 <div id="list"><div class="empty" id="empty">Waiting for chat messages…</div></div>
 <form id="sendBar"><div id="emoPick" role="listbox" aria-label="Emotes"></div><div id="chatInput" contenteditable="true" role="textbox" aria-label="Send a message to chat" data-placeholder="Send a message to chat…" spellcheck="true"></div><button>Send</button></form>
@@ -471,16 +649,20 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.op === 0) { // Hello
         gotHello = true;
-        const d = { rpcVersion: 1, eventSubscriptions: 0 };
+        const d = { rpcVersion: 1, eventSubscriptions: 1 }; // General: CustomEvent = call state from the Google Voice script
         if (m.d.authentication) {
           needsPass = true;
-          if (!obsCfg.pass) { $('setup').classList.add('open'); setObs('Type your OBS WebSocket password in ⚙ Setup.'); return ws.close(); }
+          if (!obsCfg.pass) { openSetup('conn'); setObs('Type your OBS WebSocket password in ⚙ Setup.'); return ws.close(); }
           d.authentication = await sha256b64((await sha256b64(obsCfg.pass + m.d.authentication.salt)) + m.d.authentication.challenge);
         }
         ws.send(JSON.stringify({ op: 1, d }));
       } else if (m.op === 2) { // Identified
         obsReadyFlag = true; updateLink();
         fxOnConnect();
+        sendCallCfg();
+        gvSend('status'); // ask the Google Voice page (if open) where the call is at
+      } else if (m.op === 5 && m.d && m.d.eventType === 'CustomEvent' && m.d.eventData && m.d.eventData.otacat === 'gvstate') {
+        gvUpdate(m.d.eventData.state, m.d.eventData.since); toTabletsGv();
       } else if (m.op === 7 && obsReqs.has(m.d.requestId)) {
         obsReqs.get(m.d.requestId)(m.d.requestStatus || {}, m.d.responseData || {});
         obsReqs.delete(m.d.requestId);
@@ -489,7 +671,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     ws.onclose = e => {
       if (obsWs !== ws) return;
       obsReadyFlag = false;
-      if (e.code === 4009) { $('setup').classList.add('open'); return setObs('OBS says the WebSocket password is wrong - fix it in ⚙ Setup.'); }
+      if (e.code === 4009) { openSetup('conn'); return setObs('OBS says the WebSocket password is wrong - fix it in ⚙ Setup.'); }
       if (needsPass && !obsCfg.pass) return;
       setObs(gotHello ? 'Lost connection to OBS - reconnecting…'
         : OBS_HOST === '127.0.0.1'
@@ -505,9 +687,21 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     setObs('Connecting to OBS…'); obsConnect();
   };
   $('obsPass').value = obsCfg.pass || ''; $('obsPort').value = obsCfg.port;
-  $('setupToggle').onclick = () => $('setup').classList.toggle('open');
+  $('setupToggle').onclick = () => $('setupToggle').classList.toggle('on', $('setup').classList.toggle('open'));
+  function openSetup(tab) { $('setup').classList.add('open'); if (tab && !TABLET) showSetupTab(tab); }
+  // keep the Style / Setup buttons lit while their panel is open, however it was opened
+  [['setup', 'setupToggle'], ['style', 'styleToggle']].forEach(([panel, btn]) =>
+    new MutationObserver(() => $(btn).classList.toggle('on', $(panel).classList.contains('open'))).observe($(panel), { attributes: true, attributeFilter: ['class'] }));
+  function showSetupTab(t) { // Setup is split into tabs; remember the last one
+    if (!document.querySelector(`#setupTabs button[data-tab="${t}"]`)) t = 'conn';
+    document.querySelectorAll('#setupTabs button').forEach(b => { b.classList.toggle('on', b.dataset.tab === t); b.setAttribute('aria-selected', b.dataset.tab === t); });
+    document.querySelectorAll('#dockOnly > section.tab').forEach(sec => { sec.hidden = sec.dataset.tab !== t; });
+    localStorage.setItem('setupTab', t);
+  }
+  document.querySelectorAll('#setupTabs button').forEach(b => b.onclick = () => showSetupTab(b.dataset.tab));
+  showSetupTab(localStorage.getItem('setupTab') || 'conn');
   if (!TABLET) {
-    if (!obsCfg.pass) setTimeout(() => $('setup').classList.add('open')); // first time: show setup
+    if (!obsCfg.pass) setTimeout(() => openSetup('conn')); // first time: show setup
     obsConnect();
   }
 
@@ -625,7 +819,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     let cmd; try { cmd = JSON.parse(data); } catch { return; }
     if (!cmd || typeof cmd !== 'object') return;
     const reply = o => { try { ch.send(JSON.stringify(o)); } catch {} };
-    if (cmd.type === 'ping') return reply({ type: 'pong', obs: obsReady() });
+    if (cmd.type === 'ping') return reply({ type: 'pong', obs: obsReady(), gvstate: gv.state, gvsince: gv.since });
+    if (cmd.type === 'gv') { gvSend(String(cmd.action || '')); return reply({ type: 'ack', id: cmd.id, ok: true }); }
     if (cmd.type !== 'show' && cmd.type !== 'hide') return;
     const out = { type: cmd.type };
     if (cmd.type === 'show') { out.msg = cmd.msg; if (cmd.settings && typeof cmd.settings === 'object') out.settings = cmd.settings; }
@@ -714,6 +909,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       lastPong = Date.now();
       if (d.type === 'pong' && dockObs !== !!d.obs) { dockObs = !!d.obs; tabStatus(dockObs ? 'Linked to the OBS dock' : "Linked to the dock, but the dock isn't connected to OBS", true); }
       if (d.type === 'ack' && tabWaiting.has(d.id)) { tabWaiting.get(d.id)(d); tabWaiting.delete(d.id); }
+      if (d.type === 'gvstate') gvUpdate(d.state, d.since);
+      if (d.type === 'pong' && d.gvstate && (d.gvstate !== gv.state || d.gvstate !== 'offline')) gvUpdate(d.gvstate, d.gvsince);
     };
     conn.onconnectionstatechange = () => {
       if (pc !== conn) return;
@@ -755,6 +952,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     $('dockOnly').style.display = 'none'; $('tabletOnly').style.display = ''; $('tabWrap').style.display = 'none';
     $('setupToggle').title = 'Pairing and moderation setup';
     $('modSetup').textContent = 'Moderating from this tablet (optional)';
+    $('tabletOnly').after($('loginCard'));
     $('savedNote').textContent = 'Your pairing code and Twitch login are saved only on this tablet.';
     const hp = new URLSearchParams(location.hash.slice(1));
     if (hp.has('pair')) {
@@ -770,7 +968,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       pairCode = c; localStorage.setItem('pairCode', c); $('pairInput').value = showCode(c);
       backoff = 3000; stopPc(); tabConnect();
     };
-    if (!pairCode) setTimeout(() => $('setup').classList.add('open'));
+    if (!pairCode) setTimeout(() => openSetup());
     // heartbeat: notice quickly when OBS closes or the dock reloads
     setInterval(() => {
       if (!tabOpen()) return;
@@ -982,6 +1180,186 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       setTimeout(() => { if (obsReqs.has(requestId)) { obsReqs.delete(requestId); resolve({ result: false, comment: 'OBS did not reply' }); } }, 3000);
     });
     if (!status.result) throw new Error(status.comment || 'OBS refused it');
+  }
+
+  // ---------- call bar: answer / accept (1) / hang up Google Voice from here (dock, iPad and Stream Deck via Streamer.bot) ----------
+  let gv = { state: 'offline', since: 0, seen: 0 };
+  function gvSend(action) { // to the Google Voice page through OBS (an iPad goes through this dock)
+    if (TABLET) { if (tabOpen()) try { dc.send(JSON.stringify({ type: 'gv', action })); } catch {} return; }
+    if (!obsWs || !obsReadyFlag) return;
+    const requestId = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    obsWs.send(JSON.stringify({ op: 6, d: { requestType: 'BroadcastCustomEvent', requestId, requestData: { eventData: { otacat: 'gv', action } } } }));
+  }
+  let gvTick = null;
+  function gvUpdate(state, since) {
+    gv = { state: state || 'idle', since: since || Date.now(), seen: Date.now() };
+    const bar = $('callBar'), st = gv.state, on = st === 'ringing' || st === 'screening' || st === 'call';
+    bar.hidden = !on; bar.classList.toggle('ringing', st === 'ringing');
+    $('cbTitle').textContent = st === 'ringing' ? 'Incoming call' : st === 'screening' ? 'Picked up: listen, then accept' : 'On the call';
+    $('cbAnswer').hidden = st !== 'ringing'; $('cbDecline').hidden = st !== 'ringing';
+    $('cbAccept').hidden = st !== 'screening'; $('cbHang').hidden = st === 'ringing';
+    clearInterval(gvTick);
+    const sub = () => { const s = Math.max(0, Math.floor((Date.now() - gv.since) / 1000)); $('cbSub').textContent = (st === 'call' ? 'Live for ' : 'Waiting ') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+    if (on) { sub(); gvTick = setInterval(sub, 1000); }
+  }
+  setInterval(() => { if (gv.state !== 'offline' && Date.now() - gv.seen > 25000) gvUpdate('offline'); }, 5000); // Google Voice tab closed
+  document.querySelectorAll('#callBar button').forEach(b => b.onclick = () => {
+    gvSend(b.dataset.act); b.disabled = true; setTimeout(() => { b.disabled = false; }, 1200);
+  });
+  { const upd = () => { $('sdJson').value = JSON.stringify({ eventData: { otacat: 'gv', action: $('sdAct').value } }); };
+    $('sdAct').onchange = upd; upd();
+    $('sdCopy').onclick = () => { $('sdJson').select(); try { navigator.clipboard.writeText($('sdJson').value); } catch { document.execCommand('copy'); } $('sdCopy').textContent = 'Copied'; setTimeout(() => { $('sdCopy').textContent = 'Copy'; }, 1200); }; }
+  function toTabletsGv() { if (TABLET || typeof tablets === 'undefined') return; for (const [, t] of tablets) if (t.ch && t.ch.readyState === 'open') try { t.ch.send(JSON.stringify({ type: 'gvstate', state: gv.state, since: gv.since })); } catch {} }
+
+  // ---------- call-in box settings (Setup -> Call-in box) ----------
+  function emitCall(cmd) { // to call-in\call.html, through OBS
+    if (!obsWs || !obsReadyFlag) return Promise.reject(new Error('not connected to OBS'));
+    return new Promise((resolve, reject) => {
+      const requestId = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      obsReqs.set(requestId, st => st.result === false ? reject(new Error(st.comment || 'OBS refused it')) : resolve());
+      obsWs.send(JSON.stringify({ op: 6, d: { requestType: 'CallVendorRequest', requestId, requestData: {
+        vendorName: 'obs-browser', requestType: 'emit_event',
+        requestData: { event_name: 'otacat-call', event_data: { json: JSON.stringify(cmd) } } } } }));
+      setTimeout(() => { if (obsReqs.has(requestId)) { obsReqs.delete(requestId); reject(new Error('OBS did not reply')); } }, 3000);
+    });
+  }
+  const ANIM_DEFAULTS = { size: 10, posX: 0, posY: 0, bobAmt: 0.8, bobSpeed: 1, breathe: 0, swayAmt: 0.35, swaySpeed: 1,
+    hopSpeed: 1, sensitivity: 0.25, wiggle: 0, landSquash: 0, entrance: 'none', entranceTime: 0.6, mirror: 'never' };
+  const ANIM_FIELDS = [
+    ['Size & position'],
+    { k: 'size', label: 'Size (extra hidden below the edge)', min: 0, max: 40, step: 1, fmt: v => v + '%' },
+    { k: 'posX', label: 'Left / right', min: -40, max: 40, step: 1, fmt: v => v == 0 ? 'centre' : v < 0 ? -v + '% left' : v + '% right' },
+    { k: 'posY', label: 'Up / down', min: -20, max: 20, step: 1, fmt: v => v == 0 ? '-' : v < 0 ? -v + '% up' : v + '% down' },
+    ['Idle'],
+    { k: 'bobAmt', label: 'Bob amount', min: 0, max: 4, step: 0.1, fmt: v => v == 0 ? 'off' : v.toFixed(1) + '%' },
+    { k: 'bobSpeed', label: 'Bob & breathing speed', min: 0.2, max: 3, step: 0.1, fmt: v => v.toFixed(1) + '×' },
+    { k: 'breathe', label: 'Breathing (grows & shrinks a touch)', min: 0, max: 4, step: 0.1, fmt: v => v == 0 ? 'off' : v.toFixed(1) + '%' },
+    { k: 'swayAmt', label: 'Sway (lean)', min: 0, max: 4, step: 0.05, fmt: v => v == 0 ? 'off' : v.toFixed(2) + '°' },
+    { k: 'swaySpeed', label: 'Sway speed', min: 0.2, max: 3, step: 0.1, fmt: v => v.toFixed(1) + '×' },
+    ['Talking'],
+    { k: 'react', label: 'Hop height', min: 0, max: 2, step: 0.05, fmt: v => v == 0 ? 'off' : v.toFixed(2) + '×', top: true },
+    { k: 'hopSpeed', label: 'Hop speed (snappiness)', min: 0.5, max: 2, step: 0.05, fmt: v => v.toFixed(2) + '×' },
+    { k: 'sensitivity', label: 'Voice needed to react', min: 0.05, max: 0.6, step: 0.01, fmt: v => v < 0.18 ? 'quiet voices' : v < 0.35 ? 'normal' : 'loud only' },
+    { k: 'wiggle', label: 'Head wiggle', min: 0, max: 6, step: 0.1, fmt: v => v == 0 ? 'off' : v.toFixed(1) + '°' },
+    { k: 'landSquash', label: 'Squash when landing', min: 0, max: 10, step: 0.5, fmt: v => v == 0 ? 'off' : v + '%' },
+    ['Entrance & mirror'],
+    { k: 'entrance', label: 'When the call connects', type: 'select', options: [['none', 'Just appear'], ['slide', 'Slide up from the bottom'], ['pop', 'Pop in'], ['fade', 'Fade in']] },
+    { k: 'entranceTime', label: 'Entrance length', min: 0.2, max: 2, step: 0.1, fmt: v => v.toFixed(1) + 's' },
+    { k: 'mirror', label: 'Mirror the character', type: 'select', options: [['never', 'Never'], ['random', 'Randomly each call'], ['always', 'Always']] },
+  ];
+  let callCfg = { theme: 'nerv', react: 1, sfx: 0.6, anim: { ...ANIM_DEFAULTS }, characters: [], backgrounds: [], autoShow: false, sourceName: 'Call-in box', sbRing: '', sbAnswer: '', sbEnd: '', openDelay: 0 };
+  try { Object.assign(callCfg, JSON.parse(localStorage.getItem('callCfg') || '{}')); } catch {}
+  callCfg.anim = { ...ANIM_DEFAULTS, ...(callCfg.anim || {}) };
+  function renderCall() {
+    const list = (names, none) => names.length ? names.join(', ') : none;
+    const base = p => p.split('/').pop(), stem = p => base(p).replace(/\.[a-z0-9]+$/i, '').toLowerCase();
+    const talks = new Set(callCfg.characters.map(stem).filter(x => x.endsWith('-talk')).map(x => x.slice(0, -5)));
+    const chars = callCfg.characters.filter(p => !stem(p).endsWith('-talk'));
+    const folder = arr => arr.length && arr[0].includes('/') ? ` from call-in\\${arr[0].split('/')[0]}` : '';
+    $('callCharList').textContent = chars.length
+      ? `${chars.length} character${chars.length === 1 ? '' : 's'}${folder(callCfg.characters)}: ` + chars.map(p => base(p) + (talks.has(stem(p)) ? '' : ' (no -talk sprite)')).join(', ')
+      : 'Using the test cats.';
+    $('callBgList').textContent = callCfg.backgrounds.length ? `${callCfg.backgrounds.length} background${callCfg.backgrounds.length === 1 ? '' : 's'}${folder(callCfg.backgrounds)}: ` + callCfg.backgrounds.map(base).join(', ') : 'Using the test rooms.';
+    $('callTheme').value = callCfg.theme;
+    $('callAutoShow').checked = !!callCfg.autoShow; $('callSource').value = callCfg.sourceName || '';
+    ['sbRing', 'sbAnswer', 'sbEnd'].forEach(k => { if (document.activeElement !== $(k)) $(k).value = callCfg[k] || ''; });
+    if (document.activeElement !== $('callDelay')) $('callDelay').value = callCfg.openDelay || 0;
+    $('callSfx').value = callCfg.sfx; $('callSfxVal').textContent = callCfg.sfx > 0 ? Math.round(callCfg.sfx * 100) + '%' : 'off';
+  }
+  function callCfgMsg() {
+    const path = (dir, n) => (n.includes('/') ? n : dir + '/' + n).split('/').map(encodeURIComponent).join('/');
+    return { type: 'config', theme: callCfg.theme, react: callCfg.react, sfx: callCfg.sfx, anim: callCfg.anim,
+      autoShow: !!callCfg.autoShow, sourceName: callCfg.sourceName || 'Call-in box', obsPort: obsCfg.port || 4455, obsPass: obsCfg.pass || '',
+      sbRing: callCfg.sbRing, sbAnswer: callCfg.sbAnswer, sbEnd: callCfg.sbEnd, openDelay: callCfg.openDelay || 0,
+      sbPort: sbCfg.port || 8080, sbPass: sbCfg.pass || '',
+      characters: callCfg.characters.map(n => path('characters', n)), backgrounds: callCfg.backgrounds.map(n => path('backgrounds', n)) };
+  }
+  function toPreview(cmd) { const f = $('callPreview'); if (f && f.src && f.contentWindow) f.contentWindow.postMessage({ otacatCall: { json: JSON.stringify(cmd) } }, '*'); }
+  async function sendCallCfg() {
+    if (TABLET) return;
+    toPreview(callCfgMsg());
+    try {
+      await emitCall(callCfgMsg());
+      $('callInfo').textContent = 'Sent to the call-in box ✓';
+    } catch (e) { $('callInfo').textContent = obsReadyFlag ? "Couldn't reach the call-in box: " + e.message : 'Connect to OBS (step 1) to send these to the call-in box.'; }
+  }
+  function saveCall() { localStorage.setItem('callCfg', JSON.stringify(callCfg)); renderCall(); sendCallCfg(); }
+  if (TABLET) $('callSetup').style.display = 'none';
+  else {
+    const PIC = /\.(png|gif|jpe?g|webp|apng|avif|bmp)$/i;
+    const picked = (e, key, dir) => { // a chosen folder: every picture in it (and its sub-folders), as a path next to call.html
+      const paths = [...e.target.files].map(f => f.webkitRelativePath || f.name).filter(p => PIC.test(p)).sort();
+      e.target.value = '';
+      if (!paths.length) return ($('callInfo').textContent = `No pictures found in that folder.`);
+      callCfg[key] = paths; saveCall();
+    };
+    $('callCharsBtn').onclick = () => $('callChars').click(); $('callBgsBtn').onclick = () => $('callBgs').click();
+    $('callChars').onchange = e => picked(e, 'characters', 'characters');
+    $('callBgs').onchange = e => picked(e, 'backgrounds', 'backgrounds');
+    $('callTheme').onchange = () => { callCfg.theme = $('callTheme').value; saveCall(); };
+    $('callSfx').oninput = () => { callCfg.sfx = parseFloat($('callSfx').value); renderCall(); };
+    $('callSfx').onchange = saveCall;
+    $('callAutoShow').onchange = () => { callCfg.autoShow = $('callAutoShow').checked; saveCall(); };
+    $('callSource').onchange = () => { callCfg.sourceName = $('callSource').value.trim() || 'Call-in box'; saveCall(); };
+    ['sbRing', 'sbAnswer', 'sbEnd'].forEach(k => { $(k).onchange = () => { callCfg[k] = $(k).value.trim(); saveCall(); }; });
+    $('callDelay').onchange = () => { const v = parseFloat($('callDelay').value); callCfg.openDelay = isFinite(v) ? Math.max(0, Math.min(60, Math.round(v * 10) / 10)) : 0; saveCall(); };
+    $('sbTest').onclick = () => { if (!callCfg.sbRing) return ($('callInfo').textContent = 'Type a Streamer.bot action name in “When it rings” first.');
+      test({ type: 'sbtest', action: callCfg.sbRing }).then(() => { $('callInfo').textContent = `Asked Streamer.bot to run “${callCfg.sbRing}” (check its Action History).`; }); };
+    $('callReset').onclick = () => { callCfg.characters = []; callCfg.backgrounds = []; saveCall(); };
+    let fakeTalk = null;
+    const test = cmd => emitCall(cmd).catch(e => { $('callInfo').textContent = "Couldn't reach the call-in box: " + e.message; });
+    $('callRing').onclick = () => { clearInterval(fakeTalk); test({ type: 'ring' }); };
+    $('callAnswer').onclick = () => {
+      test({ type: 'call', since: Date.now() }); clearInterval(fakeTalk); let t = 0;
+      fakeTalk = setInterval(() => { t++; emitCall({ type: 'level', v: Math.sin(t / 3) > 0 ? 0.3 + Math.random() * 0.6 : 0.02 }).catch(() => {}); if (t > 120) clearInterval(fakeTalk); }, 90);
+    };
+    $('callEnd').onclick = () => { clearInterval(fakeTalk); test({ type: 'end' }); };
+    renderCall();
+    // ---- character animation controls ----
+    let animSendT = null;
+    const animChanged = () => { // preview right away; the real call box a moment later (so dragging doesn't flood OBS)
+      localStorage.setItem('callCfg', JSON.stringify(callCfg)); toPreview(callCfgMsg());
+      clearTimeout(animSendT); animSendT = setTimeout(() => emitCall(callCfgMsg()).catch(() => {}), 250);
+    };
+    function buildAnimUI() {
+      const grid = $('animGrid'); grid.innerHTML = ''; let box = null;
+      for (const f of ANIM_FIELDS) {
+        if (Array.isArray(f)) { const h = document.createElement('h3'); h.textContent = f[0]; grid.appendChild(h); box = document.createElement('div'); box.className = 'agrid'; grid.appendChild(box); continue; }
+        const get = () => f.top ? callCfg[f.k] : callCfg.anim[f.k];
+        const put = v => { if (f.top) callCfg[f.k] = v; else callCfg.anim[f.k] = v; };
+        const wrap = document.createElement('label'); wrap.className = 'field';
+        const lbl = document.createElement('div'); lbl.className = 'lbl';
+        const name = document.createElement('span'); name.textContent = f.label; const val = document.createElement('b');
+        lbl.append(name, val);
+        let input;
+        if (f.type === 'select') {
+          input = document.createElement('select'); f.options.forEach(([v, t]) => input.add(new Option(t, v)));
+          input.value = get(); input.onchange = () => { put(input.value); animChanged(); if (f.k === 'entrance') toPreview({ type: 'previewEntrance' }); if (f.k === 'mirror') toPreview({ type: 'previewNext' }); };
+        } else {
+          input = document.createElement('input'); input.type = 'range'; input.min = f.min; input.max = f.max; input.step = f.step; input.value = get();
+          input.oninput = () => { const v = parseFloat(input.value); put(v); val.textContent = f.fmt(v); animChanged(); };
+          val.textContent = f.fmt(get());
+        }
+        wrap.append(lbl, input); box.appendChild(wrap);
+      }
+    }
+    buildAnimUI();
+    $('animNext').onclick = () => toPreview({ type: 'previewNext' });
+    $('animMode').value = localStorage.getItem('animMode') || 'both';
+    $('animMode').onchange = () => { localStorage.setItem('animMode', $('animMode').value); toPreview({ type: 'previewMode', mode: $('animMode').value }); };
+    $('animEntrance').onclick = () => toPreview({ type: 'previewEntrance' });
+    $('animReset').onclick = () => { callCfg.anim = { ...ANIM_DEFAULTS }; callCfg.react = 1; buildAnimUI(); animChanged(); };
+    // the preview only runs while Setup -> Call-in is open
+    const prev = $('callPreview');
+    prev.addEventListener('load', () => { if (prev.src && !prev.src.startsWith('about:')) { toPreview(callCfgMsg()); toPreview({ type: 'previewMode', mode: $('animMode').value }); } });
+    const syncPreview = () => {
+      const want = $('setup').classList.contains('open') && !$('callSetup').hidden;
+      if (want && (!prev.src || prev.src.startsWith('about:'))) prev.src = 'call-in/call.html?preview=1';
+      if (!want && prev.src && !prev.src.startsWith('about:')) prev.src = 'about:blank';
+    };
+    new MutationObserver(syncPreview).observe($('setup'), { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(syncPreview).observe($('callSetup'), { attributes: true, attributeFilter: ['hidden'] });
+    syncPreview();
   }
 
   // ---------- message list ----------
@@ -1240,8 +1618,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   const FONTS = ['Press Start 2P', 'Pixelify Sans', 'Silkscreen', 'VT323', 'DotGothic16', 'Jersey 10', 'Tiny5'];
   const pct = v => Math.round(v * 100) + '%';
   const FIELDS = [
-    ['Box style'],
+    ['Box'],
     { k: 'boxStyle', label: 'Box style (also sets matching fonts & colours)', type: 'boxstyle' },
+    { k: 'maxw', label: 'Max box width (text area)', min: 200, max: 1700, step: 10, fmt: v => v + 'px' },
+    { k: 'pos', label: 'Position on screen', type: 'select', options: [['bottom-left', 'Bottom left'], ['bottom-center', 'Bottom centre'], ['bottom-right', 'Bottom right'], ['top-left', 'Top left'], ['top-center', 'Top centre'], ['top-right', 'Top right']] },
+    { k: 'boxColor', label: 'Box colour (Classic Crystal)', type: 'color' },
+    { k: 'boxOpacity', label: 'Box see-through', min: 0, max: 1, step: 0.01, fmt: v => pct(v) + ' solid' },
+    { k: 'borderColor', label: 'Border colour (Classic Crystal)', type: 'color' },
+    { k: 'borderOpacity', label: 'Border see-through', min: 0, max: 1, step: 0.01, fmt: v => pct(v) + ' solid' },
     ['Text'],
     { k: 'font', label: 'Font', type: 'font' },
     { k: 'size', label: 'Font size', min: 8, max: 64, step: 1, fmt: v => v + 'px' },
@@ -1250,25 +1634,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     { k: 'textColor', label: 'Text colour', type: 'color' },
     { k: 'shadow', label: 'Text shadow', type: 'check' },
     { k: 'shadowColor', label: 'Shadow colour', type: 'color' },
-    ['Typing & pages'],
-    { k: 'cps', label: 'Typing speed', min: 4, max: 120, step: 1, fmt: v => v + ' letters/sec' },
-    { k: 'pageLines', label: 'Lines per page', min: 0, max: 10, step: 1, fmt: v => v == 0 ? 'No limit' : v },
-    { k: 'pageChars', label: 'Characters per page', min: 0, max: 300, step: 10, fmt: v => v == 0 ? 'No limit' : v },
-    { k: 'pageDelay', label: 'Pause before next page', min: 0.5, max: 10, step: 0.5, fmt: v => v + 's' },
-    { k: 'hold', label: 'Stay on screen after last page', min: 0, max: 30, step: 1, fmt: v => v == 0 ? 'Until Hide' : v + 's' },
-    ['Text sounds'],
-    { k: 'soundMode', label: 'Which sound plays', type: 'select', options: [['random', 'Random voice for each message'], ['chatter', 'Same voice for each chatter'], ['fixed', 'One voice for everyone']] },
-    { k: 'voices', label: 'Voices to pick from (random / per chatter)', type: 'voices' },
-    { k: 'voice', label: 'Voice (when using one voice)', type: 'select', options: VOICE_LIST },
-    { k: 'vol', label: 'Typing sound volume', min: 0, max: 1, step: 0.01, fmt: v => v == 0 ? 'Muted' : pct(v) },
-    { k: 'pitch', label: 'Typing sound pitch', min: 200, max: 1400, step: 10, fmt: v => v + ' Hz' },
-    ['Box'],
-    { k: 'maxw', label: 'Max box width (text area)', min: 200, max: 1700, step: 10, fmt: v => v + 'px' },
-    { k: 'pos', label: 'Position on screen', type: 'select', options: [['bottom-left', 'Bottom left'], ['bottom-center', 'Bottom centre'], ['bottom-right', 'Bottom right'], ['top-left', 'Top left'], ['top-center', 'Top centre'], ['top-right', 'Top right']] },
-    { k: 'boxColor', label: 'Box colour (Classic Crystal)', type: 'color' },
-    { k: 'boxOpacity', label: 'Box see-through', min: 0, max: 1, step: 0.01, fmt: v => pct(v) + ' solid' },
-    { k: 'borderColor', label: 'Border colour (Classic Crystal)', type: 'color' },
-    { k: 'borderOpacity', label: 'Border see-through', min: 0, max: 1, step: 0.01, fmt: v => pct(v) + ' solid' },
     ['Name & picture'],
     { k: 'nameStyle', label: 'Name position', type: 'select', options: [['tab', 'Tab above the box'], ['inside', 'Inside the box']] },
     { k: 'nameFont', label: 'Name font', type: 'font', allowSame: true },
@@ -1279,6 +1644,18 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     { k: 'portraitSize', label: 'Picture size', min: 48, max: 220, step: 4, fmt: v => v + 'px' },
     { k: 'pixels', label: 'Picture pixelation', min: 8, max: 64, step: 1, fmt: v => v + '×' + v + ' grid' },
     { k: 'colors', label: 'Picture colour levels', min: 2, max: 32, step: 1, fmt: v => v },
+    ['Typing & pages'],
+    { k: 'cps', label: 'Typing speed', min: 4, max: 120, step: 1, fmt: v => v + ' letters/sec' },
+    { k: 'pageLines', label: 'Lines per page', min: 0, max: 10, step: 1, fmt: v => v == 0 ? 'No limit' : v },
+    { k: 'pageChars', label: 'Characters per page', min: 0, max: 300, step: 10, fmt: v => v == 0 ? 'No limit' : v },
+    { k: 'pageDelay', label: 'Pause before next page', min: 0.5, max: 10, step: 0.5, fmt: v => v + 's' },
+    { k: 'hold', label: 'Stay on screen after last page', min: 0, max: 30, step: 1, fmt: v => v == 0 ? 'Until Hide' : v + 's' },
+    ['Sounds'],
+    { k: 'soundMode', label: 'Which sound plays', type: 'select', options: [['random', 'Random voice for each message'], ['chatter', 'Same voice for each chatter'], ['fixed', 'One voice for everyone']] },
+    { k: 'voices', label: 'Voices to pick from (random / per chatter)', type: 'voices' },
+    { k: 'voice', label: 'Voice (when using one voice)', type: 'select', options: VOICE_LIST },
+    { k: 'vol', label: 'Typing sound volume', min: 0, max: 1, step: 0.01, fmt: v => v == 0 ? 'Muted' : pct(v) },
+    { k: 'pitch', label: 'Typing sound pitch', min: 200, max: 1400, step: 10, fmt: v => v + ' Hz' },
   ];
   let style = { ...STYLE_DEFAULTS };
   try { Object.assign(style, JSON.parse(localStorage.getItem('style') || '{}')); } catch {}
@@ -1308,8 +1685,23 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
   function buildStyleUI() {
     const grid = $('styleGrid'); grid.innerHTML = '';
+    let tabs = $('styleTabs');
+    if (!tabs) { tabs = document.createElement('nav'); tabs.id = 'styleTabs'; tabs.className = 'tabs'; tabs.setAttribute('role', 'tablist'); grid.before(tabs); }
+    tabs.innerHTML = '';
+    const ICON = { 'Box': '🟦', 'Text': '🔤', 'Name & picture': '🏷', 'Typing & pages': '⌨', 'Sounds': '🔊' };
+    let group = null;
+    const showGroup = g => {
+      [...tabs.children].forEach(b => { b.classList.toggle('on', b.dataset.g === g); b.setAttribute('aria-selected', b.dataset.g === g); });
+      [...grid.children].forEach(d => { d.hidden = d.dataset.g !== g; });
+      localStorage.setItem('styleTab', g);
+    };
     for (const f of FIELDS) {
-      if (Array.isArray(f)) { const h = document.createElement('h3'); h.textContent = f[0]; grid.appendChild(h); continue; }
+      if (Array.isArray(f)) {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.g = f[0]; b.setAttribute('role', 'tab');
+        b.textContent = (ICON[f[0]] ? ICON[f[0]] + ' ' : '') + f[0]; b.onclick = () => showGroup(f[0]); tabs.appendChild(b);
+        group = document.createElement('div'); group.className = 'grid sgroup'; group.dataset.g = f[0]; grid.appendChild(group);
+        continue;
+      }
       const wrap = document.createElement('label'); wrap.className = 'field' + (f.type === 'check' ? ' check' : '');
       const lbl = document.createElement('div'); lbl.className = 'lbl';
       const name = document.createElement('span'); name.textContent = f.label;
@@ -1382,8 +1774,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         wrap.append(lbl, input);
       }
       if (f.fmt) val.textContent = f.fmt(style[f.k]);
-      grid.appendChild(wrap);
+      (group || grid).appendChild(wrap);
     }
+    const saved = localStorage.getItem('styleTab');
+    showGroup(FIELDS.some(f => Array.isArray(f) && f[0] === saved) ? saved : FIELDS[0][0]);
   }
 
   // live preview inside the panel
@@ -1425,7 +1819,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     catch (e) { toast("Couldn't load that file: " + e.message); }
     $('bkFile').value = '';
   };
-  $('styleToggle').onclick = () => { $('style').classList.toggle('open'); fitPreview(); sendPreview(); };
+  $('styleToggle').onclick = () => { $('styleToggle').classList.toggle('on', $('style').classList.toggle('open')); fitPreview(); sendPreview(); };
   window.addEventListener('resize', fitPreview);
   buildStyleUI();
 
@@ -1497,7 +1891,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if (m.request === 'Hello') {
         const a = m.authentication;
         if (a && a.salt && a.challenge) {
-          if (!sbCfg.pass) { esStatus('Follows: Streamer.bot wants a password - type it in the box above and click Connect.'); }
+          if (!sbCfg.pass) { esStatus('Follows: Streamer.bot wants a password - type it in Setup → Connections → Streamer.bot and click Connect.'); }
           else {
             const secret = await sha256b64(sbCfg.pass + a.salt);
             sock.send(JSON.stringify({ request: 'Authenticate', id: 'otacat-auth', authentication: await sha256b64(secret + a.challenge) }));
@@ -1618,7 +2012,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         renderAutoInfo();
       };
     }
-    const showSrc = () => { $('followSrc').value = followSrc; $('sbBox').style.display = followSrc === 'sb' ? '' : 'none'; };
+    const showSrc = () => { $('followSrc').value = followSrc; };
     $('sbPort').value = String(sbCfg.port); $('sbPass').value = sbCfg.pass;
     $('followSrc').onchange = () => { followSrc = $('followSrc').value === 'twitch' ? 'twitch' : 'sb'; localStorage.setItem('followSrc', followSrc); showSrc(); esSync(); };
     $('sbSave').onclick = () => {
@@ -1627,6 +2021,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       $('sbPort').value = String(sbCfg.port);
       localStorage.setItem('sbws', JSON.stringify(sbCfg));
       sbRetry = 2000; sbStop(); sbWant = false; esSync();
+      sendCallCfg(); // the call box uses the same Streamer.bot connection details
     };
     showSrc();
     $('autoTest').onclick = () => {
@@ -1714,7 +2109,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   async function login() {
     const id = $('clientId').value.trim();
     if (!/^[a-z0-9]{20,40}$/i.test(id)) {
-      $('setup').classList.add('open'); $('clientId').focus();
+      openSetup('conn'); $('clientId').focus();
       return toast('Paste your Twitch Client ID first (steps in ⚙ Setup).');
     }
     mod.clientId = id; localStorage.setItem('clientId', id);
@@ -2018,7 +2413,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     } catch (err) { if (err.message !== 'expired') toast("Couldn't send: " + err.message); }
   });
   $('acct').onclick = () => {
-    $('setup').classList.add('open');
+    $('setup').classList.add('open'); $('setupToggle').classList.add('on');
+    if (!TABLET) showSetupTab('conn');
     $('modSetup').scrollIntoView({ block: 'start' });
   };
   $('loginBtn').onclick = login;
